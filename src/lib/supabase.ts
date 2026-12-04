@@ -26,8 +26,8 @@ interface StandingData {
   goals_against?: number;
 }
 
-const supabaseUrl = 'https://vzpkcmtwsdmuggfzqapw.supabase.co'
-const supabaseKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZ6cGtjbXR3c2RtdWdnZnpxYXB3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODExMjI4MzAsImV4cCI6MjA5NjY5ODgzMH0.5JVYC2xEEXzkQUq3GDwB6XIhkCmZX4eruzy97gK8mW8'
+const supabaseUrl = 'https://ejogflpgbhqrsikkzvhq.supabase.co'
+const supabaseKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVqb2dmbHBnYmhxcnNpa2t6dmhxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYzOTUxOTksImV4cCI6MjExMTk3MTE5OX0.j9SU_dw16wMi2tvsSZYKHwziSBihTBOtvU9lh52m00s'
 
 export const supabase = createClient<Database>(supabaseUrl, supabaseKey)
 
