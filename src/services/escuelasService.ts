@@ -196,3 +196,10 @@ export async function fotosEscuela(): Promise<Record<string, string>> {
   if (error || !data?.fotos) return {};
   return data.fotos as Record<string, string>;
 }
+
+export async function eliminarJugador(id: number): Promise<void> {
+  const { data, error } = await supabase.functions.invoke('fotos-escuela', {
+    body: { token: getEscuelaSession()?.token, accion: 'eliminar', jugador_id: id },
+  });
+  if (error || !data?.ok) throw new Error('No se pudo eliminar. Solo se pueden borrar jugadores rechazados.');
+}

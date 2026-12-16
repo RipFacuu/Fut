@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Check, X, LogOut, Download, Search, Phone, School, User } from 'lucide-react';
+import { Check, X, LogOut, Download, Search, Phone, School, User, Trash2 } from 'lucide-react';
 import {
   EscuelaSession,
   EscuelasError,
@@ -9,6 +9,7 @@ import {
   escuelaLogin,
   escuelaLogout,
   fotosEscuela,
+  eliminarJugador,
   getEscuelaSession,
   listarJugadores,
 } from '../services/escuelasService';
@@ -169,6 +170,20 @@ const PanelEscuela: React.FC<{ session: EscuelaSession; onSalir: () => void }> =
             : x
         )
       );
+    } catch (e) {
+      manejarError(e);
+    } finally {
+      setOcupado(null);
+    }
+  };
+
+  const eliminar = async (j: Jugador) => {
+    if (!window.confirm(`¿Eliminar a ${j.nombre} ${j.apellido}? Se borran sus datos y su foto, y no se puede deshacer.`)) return;
+    setOcupado(j.id);
+    setError('');
+    try {
+      await eliminarJugador(j.id);
+      setJugadores((prev) => prev.filter((x) => x.id !== j.id));
     } catch (e) {
       manejarError(e);
     } finally {
@@ -342,6 +357,15 @@ const PanelEscuela: React.FC<{ session: EscuelaSession; onSalir: () => void }> =
                       className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-green-600 text-white text-sm disabled:opacity-50"
                     >
                       <Check size={15} /> Aprobar
+                    </button>
+                  )}
+                  {j.estado === 'rechazado' && (
+                    <button
+                      disabled={ocupado === j.id}
+                      onClick={() => eliminar(j)}
+                      className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-red-600 text-white text-sm disabled:opacity-50"
+                    >
+                      <Trash2 size={15} /> Eliminar
                     </button>
                   )}
                   {j.estado !== 'rechazado' && (
