@@ -100,6 +100,7 @@ const ZonePanel: React.FC<ZonePanelProps> = ({
               }).map((category: Category) => (
                 <button
                   key={category.id}
+                  data-pick="1"
                   className={cn(
                     "w-full text-left px-3 py-3 sm:py-2 text-sm rounded-md transition-colors touch-manipulation",
                     activeCategoryId === category.id

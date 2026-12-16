@@ -2,24 +2,23 @@ import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { Trophy, Heart, User, Facebook, Instagram } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
+import { useLeague } from '../contexts/LeagueContext';
+import { getLeaguePathId, slugifyLeagueName } from '../utils/leagueSlug';
 
 const Footer: React.FC = () => {
   const currentYear = new Date().getFullYear();
   const { isAuthenticated } = useAuth();
   const location = useLocation();
+  const { leagues } = useLeague();
+  const sortedLeagues = [...leagues].sort((a, b) => Number(a.id) - Number(b.id));
   
   // Función para obtener el título de la liga según la ruta
   const getLeagueTitle = () => {
-    if (location.pathname.startsWith('/league/lifufe')) {
-      return 'LIFUFE';
-    } else if (location.pathname.startsWith('/league/mundialito')) {
-      return 'Mundialito';
-    } else if (location.pathname.startsWith('/league/liga_masculina')) {
-      return 'Liga Participando';
-    }
-    return 'Liga Participando'; // Default
+    const slug = location.pathname.startsWith('/league/') ? location.pathname.split('/')[2] : '';
+    const current = leagues.find(l => l.id === slug || slugifyLeagueName(l.name) === slug);
+    return current?.name || 'Liga Participando';
   };
-  
+
   return (
     <footer className="relative bg-gradient-to-r from-slate-900 via-primary-900 to-slate-900 text-white overflow-hidden">
       {/* Efectos de fondo sutiles */}
@@ -45,16 +44,12 @@ const Footer: React.FC = () => {
           {/* Ligas */}
           <div className="text-center sm:text-left">
             <h3 className="text-xs font-semibold mb-2 tracking-wide uppercase text-primary-100">Ligas</h3>
-            <ul className="flex flex-wrap justify-center sm:justify-start gap-3 text-sm">
-              <li>
-                <Link to="/league/liga_masculina" className="hover:text-white transition-colors duration-200 text-white/80">Liga Participando</Link>
-              </li>
-              <li>
-                <Link to="/league/lifufe" className="hover:text-white transition-colors duration-200 text-white/80">LIFUFE</Link>
-              </li>
-              <li>
-                <Link to="/league/mundialito" className="hover:text-white transition-colors duration-200 text-white/80">Mundialito</Link>
-              </li>
+            <ul className="flex flex-wrap justify-center sm:justify-start gap-x-4 gap-y-2 text-sm">
+              {sortedLeagues.map(l => (
+                <li key={l.id}>
+                  <Link to={`/league/${getLeaguePathId(l)}`} className="hover:text-white transition-colors duration-200 text-white/80">{l.name}</Link>
+                </li>
+              ))}
             </ul>
           </div>
           

@@ -179,7 +179,7 @@ const PublicStandingsTable: React.FC<PublicStandingsTableProps> = ({ leagueId, z
   console.log('Standings únicos:', uniqueStandings);
 
   return (
-    <div className="bg-white shadow rounded-lg p-6">
+    <div className="bg-white shadow rounded-2xl p-4 sm:p-6">
       <div className="standings-container">
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-4 space-y-2 sm:space-y-0 sm:space-x-2">
           <div>

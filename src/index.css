@@ -9,9 +9,23 @@
     @apply antialiased scroll-smooth;
   }
   
+  html {
+    background-color: #eef2ff;
+  }
+
   body {
-    @apply bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-50 text-slate-800 min-h-screen;
-    background-attachment: fixed;
+    @apply text-slate-800 min-h-screen;
+    overflow-x: clip;
+  }
+
+  /* Fondo fijo que no se corta en celulares (background-attachment: fixed falla en iOS/Android) */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    @apply bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-50;
   }
   
   h1, h2, h3, h4, h5, h6 {
@@ -331,4 +345,11 @@
 
 ::-webkit-scrollbar-thumb:hover {
   background: linear-gradient(180deg, #2563eb, #7c3aed);
+}
+/* En pantallas táctiles el hover queda "pegado" después de tocar: sin agrandar tarjetas */
+@media (hover: none) {
+  .card:hover,
+  .league-panel:hover {
+    transform: none;
+  }
 }

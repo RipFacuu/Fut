@@ -6,12 +6,12 @@ import CategoryPanel from '../components/league/CategoryPanel';
 import FixtureList from '../components/league/FixtureList';
 import StandingsTable from '../components/league/StandingsTable';
 import TeamList from '../components/league/TeamList';
-import { Trophy, Users, ClipboardList, Newspaper } from 'lucide-react';
+import { Trophy, Users, ClipboardList, Newspaper, ArrowLeft } from 'lucide-react';
 import { cn } from '../utils/cn';
 import ZonePanel from '../components/league/ZonePanel';
 import PublicStandingsTable from '../components/league/PublicStandingsTable';
 import { formatShortDate } from '../utils/dateUtils';
-import { isLigaParticipando } from '../utils/leagueUtils';
+import { isLigaParticipando, getLeagueDefaultLogo } from '../utils/leagueUtils';
 
 type Tab = 'fixtures' | 'results' | 'standings' | 'teams';
 
@@ -41,6 +41,7 @@ const LeaguePage: React.FC = () => {
   const [viewMode, setViewMode] = useState<'init' | 'fixture' | 'standings'>('init');
   const [sortedFixtures, setSortedFixtures] = useState<Fixture[]>([]);
   const standingsRef = useRef<HTMLDivElement>(null);
+  const pendingScrollRef = useRef(false);
 
   // Función de ordenamiento robusta
   const getFixtureOrder = useCallback((fixture: Fixture) => {
@@ -165,9 +166,12 @@ const LeaguePage: React.FC = () => {
   
   // Scroll automático a la tabla de posiciones cuando se selecciona categoría y zona
   useEffect(() => {
-    if (selectedCategoryId && selectedZoneId && standingsRef.current) {
-      standingsRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
+    if (!pendingScrollRef.current || !selectedCategoryId || !selectedZoneId) return;
+    pendingScrollRef.current = false;
+    const t = window.setTimeout(() => {
+      standingsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 120);
+    return () => window.clearTimeout(t);
   }, [selectedCategoryId, selectedZoneId]);
   
   if (!league) {
@@ -204,26 +208,41 @@ const LeaguePage: React.FC = () => {
     }
   };
   
+  const leagueLogo = (league as { logo?: string }).logo || getLeagueDefaultLogo(league.id, league.name);
+
   // NUEVO: Mostrar selector visual inicial SOLO si no es mundialito
   if (viewMode === 'init' && league.id !== 'mundialito') {
     return (
-      <div className="flex flex-col items-center justify-center min-h-[60vh] space-y-8">
-        <h2 className="text-2xl font-bold mb-4">¿Qué deseas ver de la liga?</h2>
-        <div className="flex flex-col md:flex-row gap-6">
+      <div className="flex flex-col items-center justify-center min-h-[60vh] px-4 py-8">
+        <div className="relative mb-4">
+          <div className="absolute inset-0 bg-gradient-to-r from-primary-400 to-accent-400 rounded-full blur-lg opacity-40"></div>
+          <div className="relative w-24 h-24 rounded-full bg-white border-2 border-white shadow-lg overflow-hidden flex items-center justify-center">
+            {leagueLogo ? (
+              <img src={leagueLogo} alt={league.name} className="w-full h-full object-cover scale-110" />
+            ) : (
+              <Trophy size={40} className="text-primary-500" />
+            )}
+          </div>
+        </div>
+        <h1 className="text-2xl sm:text-3xl font-bold text-center mb-1">{league.name}</h1>
+        <p className="text-slate-500 text-center mb-8">¿Qué querés ver?</p>
+        <div className="flex flex-col md:flex-row gap-4 w-full max-w-sm md:max-w-xl">
           {/* En Copa Lobitos ocultamos el botón de Fixture y dejamos solo Tabla de Posiciones */}
           {!(league.name && league.name.toLowerCase().includes('lobitos')) && (
             <button
-              className="px-8 py-6 rounded-xl bg-gradient-to-r from-blue-500 to-indigo-600 text-white text-xl font-semibold shadow-lg hover:scale-105 transition-all"
+              className="flex-1 flex items-center justify-center gap-3 px-6 py-5 rounded-2xl bg-gradient-to-r from-blue-500 to-indigo-600 text-white text-lg font-semibold shadow-lg hover:scale-105 active:scale-[0.98] transition-all"
               onClick={() => setViewMode('fixture')}
             >
-              Ver Fixture de la Liga
+              <ClipboardList size={22} />
+              Fixture
             </button>
           )}
           <button
-            className="px-8 py-6 rounded-xl bg-gradient-to-r from-green-500 to-emerald-600 text-white text-xl font-semibold shadow-lg hover:scale-105 transition-all"
+            className="flex-1 flex items-center justify-center gap-3 px-6 py-5 rounded-2xl bg-gradient-to-r from-green-500 to-emerald-600 text-white text-lg font-semibold shadow-lg hover:scale-105 active:scale-[0.98] transition-all"
             onClick={() => setViewMode('standings')}
           >
-            Ver Tabla de Posiciones
+            <Trophy size={22} />
+            Tabla de posiciones
           </button>
         </div>
       </div>
@@ -233,12 +252,12 @@ const LeaguePage: React.FC = () => {
   // NUEVO: Botón para volver al selector (oculto en mundialito)
   const SelectorBackButton = () => (
     league.id !== 'mundialito' ? (
-      <div className="mb-6">
+      <div className="mb-4">
         <button
-          className="px-4 py-2 rounded bg-gray-200 hover:bg-gray-300 text-gray-700 font-medium shadow"
-          onClick={() => setViewMode('init')}
+          className="inline-flex items-center gap-1 px-4 py-2 rounded-full bg-white/90 hover:bg-white text-slate-700 text-sm font-semibold shadow border border-slate-200 active:scale-95 transition"
+          onClick={() => { setViewMode('init'); window.scrollTo({ top: 0 }); }}
         >
-          ← Volver
+          <ArrowLeft size={16} /> Volver
         </button>
       </div>
     ) : null
@@ -254,12 +273,15 @@ const LeaguePage: React.FC = () => {
       .sort((a, b) => new Date(a).getTime() - new Date(b).getTime());
 
     return (
-      <div className="min-h-[80vh] flex flex-col items-center justify-center bg-gradient-to-br from-gray-50 to-white py-10">
+      <div className="min-h-[60vh] px-4 sm:px-0 py-2 sm:py-6">
         <div className="w-full max-w-2xl mx-auto">
           <SelectorBackButton />
-          <h2 className="text-3xl font-bold mb-8 text-center text-primary-800">Fixture de la Liga</h2>
+          <h2 className="text-2xl sm:text-3xl font-bold mb-6 text-center text-primary-800">Fixture · {league.name}</h2>
           {leagueFixtures.length === 0 ? (
-            <div className="text-center py-12 text-gray-500 bg-white rounded-xl shadow">No hay fixtures cargados para esta liga.</div>
+            <div className="text-center py-12 px-4 text-gray-500 bg-white rounded-2xl shadow">
+              <ClipboardList className="mx-auto mb-3 w-10 h-10 text-gray-300" />
+              Todavía no hay fixtures cargados para esta liga.
+            </div>
           ) : (
             <div className="space-y-12">
               {uniqueDates.map(dateKey => {
@@ -354,63 +376,77 @@ const LeaguePage: React.FC = () => {
 
   // NUEVO: Vista de tabla de posiciones (igual que antes, pero con botón de volver)
   if (viewMode === 'standings') {
+    const standingsBlock = selectedCategoryId && selectedZoneId ? (
+      <div ref={standingsRef} className="md:col-span-3 scroll-mt-4">
+        <PublicStandingsTable
+          leagueId={league.id}
+          zoneId={selectedZoneId}
+          categoryId={selectedCategoryId}
+        />
+      </div>
+    ) : null;
+
     return (
-      <div className="max-w-5xl mx-auto py-8">
+      <div className="max-w-5xl mx-auto px-4 sm:px-0 py-2 sm:py-6">
         <SelectorBackButton />
         {/* League header */}
-        <header className="flex items-center space-x-4 pb-4 border-b">
-          <div className="w-12 h-12 rounded-full bg-white shadow flex items-center justify-center">
-            {getLeagueIcon()}
+        <header className="flex items-center gap-3 pb-4 border-b border-slate-200">
+          <div className="w-12 h-12 flex-shrink-0 rounded-full bg-white shadow overflow-hidden flex items-center justify-center">
+            {leagueLogo ? (
+              <img src={leagueLogo} alt={league.name} className="w-full h-full object-cover scale-110" />
+            ) : (
+              getLeagueIcon()
+            )}
           </div>
-          <div>
-            <h1 className="text-2xl font-bold">{league.name}</h1>
-            <p className="text-gray-600">{league.description}</p>
+          <div className="min-w-0">
+            <h1 className="text-xl sm:text-2xl font-bold leading-tight">{league.name}</h1>
+            <p className="text-slate-500 text-sm">
+              {league.description || (ligaParticipando ? 'Elegí una zona y una categoría' : 'Elegí una categoría')}
+            </p>
           </div>
         </header>
-        {/* Categories/Zones y lógica de selección */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 my-6">
-          {ligaParticipando ? (
-            sortedZones.map((zone) => (
-              <ZonePanel
-                key={zone.id}
-                zone={zone}
-                isSelected={zone.id === selectedZoneId}
-                onSelect={(zoneId, categoryId) => {
-                  setSelectedZoneId(zoneId);
-                  setSelectedCategoryId(categoryId);
-                }}
-              />
-            ))
-          ) : (
-            sortedCategories.map((category) => (
-              <CategoryPanel
-                key={category.id}
-                category={category}
-                isSelected={category.id === selectedCategoryId}
-                onSelect={(categoryId, zoneId) => {
-                  setSelectedCategoryId(categoryId);
-                  setSelectedZoneId(zoneId);
-                }}
-              />
-            ))
-          )}
+        {/* Zonas / categorías. La tabla aparece justo debajo de la elegida */}
+        <div
+          className="grid grid-cols-1 md:grid-cols-3 gap-3 sm:gap-4 my-4 sm:my-6"
+          onClickCapture={(e) => {
+            if ((e.target as HTMLElement).closest('[data-pick]')) pendingScrollRef.current = true;
+          }}
+        >
+          {ligaParticipando
+            ? sortedZones.map((zone) => (
+                <React.Fragment key={zone.id}>
+                  <ZonePanel
+                    zone={zone}
+                    isSelected={zone.id === selectedZoneId}
+                    onSelect={(zoneId, categoryId) => {
+                      setSelectedZoneId(zoneId);
+                      setSelectedCategoryId(categoryId);
+                    }}
+                  />
+                  {zone.id === selectedZoneId && standingsBlock}
+                </React.Fragment>
+              ))
+            : sortedCategories.map((category) => (
+                <React.Fragment key={category.id}>
+                  <CategoryPanel
+                    category={category}
+                    isSelected={category.id === selectedCategoryId}
+                    onSelect={(categoryId, zoneId) => {
+                      setSelectedCategoryId(categoryId);
+                      setSelectedZoneId(zoneId);
+                    }}
+                  />
+                  {category.id === selectedCategoryId && standingsBlock}
+                </React.Fragment>
+              ))}
         </div>
-        {/* Render de la tabla de posiciones */}
-        <div ref={standingsRef}>
-          {selectedCategoryId && selectedZoneId ? (
-            <PublicStandingsTable
-              leagueId={league.id}
-              zoneId={selectedZoneId}
-              categoryId={selectedCategoryId}
-            />
-          ) : (
-            <div className="text-center py-12 text-gray-500">
-              {ligaParticipando
-                ? 'Selecciona una zona y categoría para ver la información'
-                : 'Selecciona una categoría y zona para ver la información'}
-            </div>
-          )}
-        </div>
+        {!selectedCategoryId || !selectedZoneId ? (
+          <div className="text-center py-12 text-gray-500">
+            {ligaParticipando
+              ? 'Seleccioná una zona y categoría para ver la información'
+              : 'Seleccioná una categoría y zona para ver la información'}
+          </div>
+        ) : null}
       </div>
     );
   }
