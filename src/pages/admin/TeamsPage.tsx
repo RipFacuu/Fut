@@ -24,11 +24,7 @@ const TeamsPage: React.FC = () => {
     addTeam, 
     updateTeam, 
     deleteTeam, 
-    getCategoriesByLeague, 
-    getZonesByCategory,
-    getZonesByLeague,
-    getTeamsByZone
-  } = useLeague();
+    getZonesByCategory  } = useLeague();
   
   // Estados locales
   const [isAdding, setIsAdding] = useState(false);
@@ -80,9 +76,6 @@ const TeamsPage: React.FC = () => {
   }, [teamsWithDetails, selectedLeague, showAllTeams]);
   
   // Obtener categorías y zonas para la liga seleccionada
-  const leagueCategories = useMemo(() => {
-    return selectedLeague ? getCategoriesByLeague(selectedLeague) : [];
-  }, [selectedLeague, getCategoriesByLeague]);
   
   const categoryZones = useMemo(() => {
     return selectedLeague ? getZonesByCategory(selectedLeague) : [];
@@ -190,22 +183,6 @@ const TeamsPage: React.FC = () => {
   }, [isAdding, editingId, selectedLeague, showAllTeams]);
   
   // Componente para mostrar detalles del equipo
-  const TeamDetails = React.memo(({ team }: { team: TeamWithDetails }) => (
-    <div className="text-sm text-gray-600 space-y-1">
-      <div><strong>Liga:</strong> {team.leagueName}</div>
-      {team.isLigaMasculina ? (
-        <>
-          <div><strong>Zona:</strong> {team.zoneName || 'No asignada'}</div>
-          <div><strong>Categoría:</strong> {team.categoryName || 'No asignada'}</div>
-        </>
-      ) : (
-        <>
-          <div><strong>Categoría:</strong> {team.categoryName || 'No asignada'}</div>
-          <div><strong>Zona:</strong> {team.zoneName || 'No asignada'}</div>
-        </>
-      )}
-    </div>
-  ));
   
   // Componente para el avatar del equipo
   const TeamAvatar = React.memo(({ team }: { team: TeamWithDetails }) => (

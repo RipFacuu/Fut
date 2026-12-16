@@ -77,7 +77,6 @@ const PublicStandingsTable: React.FC<PublicStandingsTableProps> = ({ leagueId, z
               uniqueStandingsMap.set(s.teamId, s);
             }
           }
-          const uniqueStandings = Array.from(uniqueStandingsMap.values());
 
           console.log('Raw data from database:', uniqueData);
           console.log('Transformed standings:', uniqueData.map(pos => ({

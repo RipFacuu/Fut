@@ -20,11 +20,11 @@ const FixtureList: React.FC<FixtureListProps> = ({
   onDelete,
   getTeamName
 }) => {
-  const [expanded, setExpanded] = useState(new Set());
-  const [loadingMatches, setLoadingMatches] = useState({}); // { [fixtureId]: boolean }
-  const [matchesByFixture, setMatchesByFixture] = useState({}); // { [fixtureId]: Match[] }
+  const [expanded, setExpanded] = useState<Set<string>>(new Set());
+  const [loadingMatches, setLoadingMatches] = useState<Record<string, boolean>>({}); // { [fixtureId]: boolean }
+  const [matchesByFixture, setMatchesByFixture] = useState<Record<string, any[]>>({}); // { [fixtureId]: Match[] }
 
-  const toggleExpand = (fixtureId) => {
+  const toggleExpand = (fixtureId: string) => {
     setExpanded(prev => {
       const newSet = new Set(prev);
       if (newSet.has(fixtureId)) {
@@ -123,13 +123,13 @@ const FixtureList: React.FC<FixtureListProps> = ({
                   <div className="text-gray-500 text-center py-2">No hay partidos para este fixture.</div>
                 ) : (
                   matches
-                    .filter(match =>
+                    .filter((match: any) =>
                       match.homeTeamId &&
                       match.awayTeamId &&
                       getTeamName(match.homeTeamId) !== 'Equipo desconocido' &&
                       getTeamName(match.awayTeamId) !== 'Equipo desconocido'
                     )
-                    .map((match, index) => (
+                    .map((match: any, index: number) => (
                       <div key={match.id || index} className="bg-gray-50 p-3 rounded-md">
                         <div className="flex items-center justify-between">
                           <div className="flex items-center space-x-4">

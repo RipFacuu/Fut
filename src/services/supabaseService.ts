@@ -9,7 +9,6 @@ import {
   obtenerPartidosConEquiposYResultados,
   actualizarResultadoPartido,
   obtenerLigas,
-  obtenerCategoriasPorLiga,
   crearCategoria,
   eliminarCategoria as eliminarCategoriaSupabase,
   crearFixture,
@@ -23,7 +22,6 @@ import {
   crearCurso,
   actualizarCurso,
   eliminarCurso,
-  obtenerZonasPorLiga,
   // Removed obtenerEstructuraLiga since it's not exported from supabase lib
   obtenerCategoriasPorLigaConEstructura,
   obtenerZonasPorLigaConEstructura,
@@ -48,7 +46,7 @@ export async function getNumericIds(
   };
 }
 
-import { getLeagueStringId, getLeagueNumericId, getLeagueDefaultLogo } from '../utils/leagueUtils';
+import { getLeagueStringId, getLeagueDefaultLogo } from '../utils/leagueUtils';
 
 // Mapeo de liga
 export const mapSupabaseToLeague = (supabaseLeague: any): League => {

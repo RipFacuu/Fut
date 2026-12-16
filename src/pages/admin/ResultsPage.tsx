@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useLeague, Match, Fixture, Team } from '../../contexts/LeagueContext';
+import { useLeague, Match, Fixture } from '../../contexts/LeagueContext';
 import { Edit, Save, X, CheckCircle } from 'lucide-react';
 import { cn } from '../../utils/cn';
 
@@ -134,16 +134,7 @@ const ResultsPage: React.FC = () => {
     setSelectedCategory('');
   };
   
-  const handleZoneChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
-    const zoneId = e.target.value;
-    setSelectedZone(zoneId);
-    setSelectedCategory('');
-  };
   
-  const handleCategoryChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
-    const categoryId = e.target.value;
-    setSelectedCategory(categoryId);
-  };
   
   const getTeamName = (teamId: string): string => {
     const team = teams.find(team => team.id === teamId);

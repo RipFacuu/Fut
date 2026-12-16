@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useLeague, Zone, Category } from '../../contexts/LeagueContext';
+import { Zone, Category } from '../../contexts/LeagueContext';
 import { cn } from '../../utils/cn';
 import { categoriesService } from '../../services/categoriesService';
 

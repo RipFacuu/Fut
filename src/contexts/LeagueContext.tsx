@@ -270,7 +270,7 @@ export const LeagueProvider: React.FC<LeagueProviderProps> = ({ children }) => {
   console.log('🔵 LeagueProvider: inicializando');
   
   // Estados usando el hook personalizado con caché
-  const { data: leagues, refresh: refreshLeagues } = useDataLoader<League>(SupabaseService.getLeagues, [], 'leagues');
+  const { data: leagues } = useDataLoader<League>(SupabaseService.getLeagues, [], 'leagues');
   const { data: zones, refresh: refreshZones } = useDataLoader<Zone>(zonesService.getAllZones, [], 'zones');
   const courses: Course[] = []; // Cursos ya no se usan (reemplazados por la lista de buena fe)
 
@@ -343,15 +343,6 @@ export const LeagueProvider: React.FC<LeagueProviderProps> = ({ children }) => {
     return map;
   }, [categories]);
 
-  const zonesByCategory = useMemo(() => {
-    const map = new Map<string, Zone[]>();
-    zones.forEach(zone => {
-      const key = String(zone.categoryId);
-      if (!map.has(key)) map.set(key, []);
-      map.get(key)!.push(zone);
-    });
-    return map;
-  }, [zones]);
 
   const zonesByLeague = useMemo(() => {
     const map = new Map<string, Zone[]>();

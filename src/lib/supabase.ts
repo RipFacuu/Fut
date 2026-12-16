@@ -12,19 +12,6 @@ interface PositionUpdate {
   equipo_nombre?: string;
 }
 
-interface StandingData {
-  equipo_id: string;
-  liga_id: string;
-  categoria_id: string;
-  zona_id: string;
-  points?: number;
-  played?: number;
-  won?: number;
-  drawn?: number;
-  lost?: number;
-  goals_for?: number;
-  goals_against?: number;
-}
 
 const supabaseUrl = 'https://ejogflpgbhqrsikkzvhq.supabase.co'
 const supabaseKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVqb2dmbHBnYmhxcnNpa2t6dmhxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYzOTUxOTksImV4cCI6MjExMTk3MTE5OX0.j9SU_dw16wMi2tvsSZYKHwziSBihTBOtvU9lh52m00s'
@@ -140,7 +127,7 @@ export async function updateEditablePositionsOrder(updates: PositionUpdate[]): P
   }
 }
 
-import { getLeagueNumericId, getLeagueStringId } from '../utils/leagueUtils';
+import { getLeagueNumericId } from '../utils/leagueUtils';
 
 // Función helper para mapear IDs de liga (movida fuera de la función)
 export function getNumericLeagueId(leagueStringId: string): number {
@@ -508,7 +495,7 @@ export async function crearFixture(nombre: string, fechaPartido: string, ligaId:
  * @param fixtureId ID del fixture
  * @returns Datos del partido creado
  */
-export async function crearPartidoConFixture(equipoLocalId: string, equipoVisitanteId: string, zonaId: string | null, fecha: string, fixtureId: string): Promise<any> {
+export async function crearPartidoConFixture(equipoLocalId: string | number, equipoVisitanteId: string | number, zonaId: string | number | null, fecha: string, fixtureId: string | number): Promise<any> {
   const { data, error } = await supabase
     .from('partidos')
     .insert([{ 

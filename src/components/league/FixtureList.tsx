@@ -9,7 +9,7 @@ interface FixtureListProps {
 }
 
 const FixtureList: React.FC<FixtureListProps> = ({ zoneId, resultsOnly = false }) => {
-  const { getFixturesByZone, teams, fixtures: allFixtures } = useLeague();
+  const { getFixturesByZone, teams } = useLeague();
   
   // Get fixtures for this zone
   const fixtures = getFixturesByZone(zoneId);

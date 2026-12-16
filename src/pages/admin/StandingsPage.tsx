@@ -11,7 +11,6 @@ import {
 } from '../../lib/supabase';
 import { standingsLegendService } from '../../services/standingsLegendService';
 import { useAuth } from '../../contexts/AuthContext';
-import StandingsTable from './StandingsTable';
 
 interface Standing {
   id: string;
@@ -227,15 +226,11 @@ const StandingsPage: React.FC = () => {
     getZonesByCategory,
     getZonesByLeague,
     updateTeam,
-    getTeamsByZone,
-    addTeam,
-    addStanding,
-    createStanding,
     calculateStandingsFromMatches,
     getCategoriesByZone,
   } = useLeague();
 
-  const { isAuthenticated, user } = useAuth();
+  const { isAuthenticated } = useAuth();
 
   const [selectedLeague, setSelectedLeague] = useState<string>(leagues[0]?.id || '');
   const [selectedCategory, setSelectedCategory] = useState<string>('');
@@ -342,10 +337,6 @@ const StandingsPage: React.FC = () => {
     return sortZones(zones);
   }, [selectedLeague, selectedCategory, isLigaMasculina, getZonesByLeague, getZonesByCategory]);
 
-  const zoneTeams = useMemo(
-    () => (selectedZone ? getTeamsByZone(selectedZone) : []),
-    [selectedZone, getTeamsByZone],
-  );
 
   const availableTeamsForStanding = useMemo(
     () =>

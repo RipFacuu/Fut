@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Plus, Edit, Trash2, Eye, EyeOff, Upload, X } from 'lucide-react';
+import { Plus, Edit, Trash2, X } from 'lucide-react';
 import { Flyer, getAllFlyers, createFlyer, updateFlyer, deleteFlyer, getImageUrl } from '../../services/flyersService';
 
 const FlyersPage: React.FC = () => {

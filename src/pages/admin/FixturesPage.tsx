@@ -128,7 +128,7 @@ const FixturesPage: React.FC = () => {
     }
   });
 
-  const { watch, reset, handleSubmit, register, formState: { errors }, setValue, control } = form;
+  const { watch, reset, handleSubmit, register, formState: { errors }, control } = form;
   const { fields, append, remove } = useFieldArray({
     control,
     name: 'matches'

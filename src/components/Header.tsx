@@ -1,22 +1,21 @@
 import React, { useState } from 'react';
-import { Link, NavLink, useNavigate, useLocation } from 'react-router-dom';
-import { Trophy, Menu, X, User, LogOut, Sparkles } from 'lucide-react';
+import { Link, NavLink, useNavigate } from 'react-router-dom';
+import { Menu, X, User, LogOut } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { cn } from '../utils/cn';
-import { useLeague } from '../contexts/LeagueContext';
+import { useLeague, League } from '../contexts/LeagueContext';
 import { getLeaguePathId } from '../utils/leagueSlug';
 
 const Header: React.FC = () => {
   const { isAuthenticated, logout } = useAuth();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const navigate = useNavigate();
-  const location = useLocation();
   const { leagues } = useLeague();
 
   // Ordenar: primero las conocidas, luego el resto por id ascendente
   const knownOrder = ['liga_masculina', 'lifufe', 'mundialito'];
   const orderedLeagues = [
-    ...knownOrder.map(id => leagues.find(l => l.id === id)).filter(Boolean),
+    ...knownOrder.map(id => leagues.find(l => l.id === id)).filter((l): l is League => Boolean(l)),
     ...leagues.filter(l => !knownOrder.includes(l.id)).sort((a, b) => Number(a.id) - Number(b.id))
   ];
 

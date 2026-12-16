@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useLeague } from '../../contexts/LeagueContext';
-import { Download, Trophy, Medal, Award, TrendingUp, TrendingDown, Minus } from 'lucide-react';
+import { Trophy, TrendingUp, TrendingDown, Minus } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 
 interface Team {
@@ -30,16 +29,11 @@ interface StandingsTableProps {
 }
 
 const StandingsTable: React.FC<StandingsTableProps> = ({ teams, title = "Tabla de Posiciones" }) => {
-  const { isAuthenticated } = useAuth();
+  useAuth();
   const [standings, setStandings] = useState<Team[]>([]);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error] = useState<string | null>(null);
 
-  const medalIcons = [
-    <Trophy key="gold" className="text-yellow-500" size={18} />,
-    <Medal key="silver" className="text-gray-400" size={18} />,
-    <Award key="bronze" className="text-amber-700" size={18} />
-  ];
 
   // Simular datos de ejemplo para mostrar el diseño
   useEffect(() => {
@@ -106,27 +100,6 @@ const StandingsTable: React.FC<StandingsTableProps> = ({ teams, title = "Tabla d
     return 'Equipo Desconocido';
   };
 
-  const handleExportCSV = () => {
-    const uniqueStandings = sortedStandings.filter((standing, index, self) => 
-      index === self.findIndex(s => s.teamId === standing.teamId)
-    );
-    
-    let csvContent = "data:text/csv;charset=utf-8,";
-    csvContent += "Posición,Equipo,Partidos Jugados,Puntos\n";
-    
-    uniqueStandings.forEach((standing, index) => {
-      const teamName = getTeamName(standing.teamId, standing);
-      csvContent += `${index + 1},${teamName},${standing.played},${standing.points}\n`;
-    });
-    
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement("a");
-    link.setAttribute("href", encodedUri);
-    link.setAttribute("download", `posiciones_liga.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-  };
 
   const getPositionChange = (current: number, previous?: number) => {
     if (!previous) return 'new';

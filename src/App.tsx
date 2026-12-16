@@ -65,6 +65,7 @@ const App: React.FC = () => {
                   <Route path="courses" element={<Navigate to="/admin/escuelas" replace />} />
                   <Route path="flyers" element={<FlyersPage />} />
                 </Route>
+                <Route path="*" element={<NotFoundPage />} />
               </Route>
               
               {/* Rutas de usuario (fuera del Layout para evitar el header admin) */}

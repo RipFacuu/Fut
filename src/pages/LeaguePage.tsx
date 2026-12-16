@@ -3,9 +3,6 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { useLeague, Fixture } from '../contexts/LeagueContext';
 import { getLeaguePathId, resolveLeagueIdFromSlug } from '../utils/leagueSlug';
 import CategoryPanel from '../components/league/CategoryPanel';
-import FixtureList from '../components/league/FixtureList';
-import StandingsTable from '../components/league/StandingsTable';
-import TeamList from '../components/league/TeamList';
 import { Trophy, Users, ClipboardList, Newspaper, ArrowLeft } from 'lucide-react';
 import { cn } from '../utils/cn';
 import ZonePanel from '../components/league/ZonePanel';
@@ -21,7 +18,6 @@ const LeaguePage: React.FC = () => {
   const {
     leagues,
     getLeague,
-    refreshFixtures,
     zones,
     fixtures: globalFixtures,
     categories: allCategories,
@@ -37,7 +33,7 @@ const LeaguePage: React.FC = () => {
   const [activeTab, setActiveTab] = useState<Tab>('fixtures');
   const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null);
   const [selectedZoneId, setSelectedZoneId] = useState<string | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
+  const [] = useState(true);
   const [viewMode, setViewMode] = useState<'init' | 'fixture' | 'standings'>('init');
   const [sortedFixtures, setSortedFixtures] = useState<Fixture[]>([]);
   const standingsRef = useRef<HTMLDivElement>(null);

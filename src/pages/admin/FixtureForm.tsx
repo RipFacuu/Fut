@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { Plus, Save, X } from 'lucide-react';
+import { Save, X } from 'lucide-react';
 import { cn } from '../../utils/cn';
 import MatchesSection from './MatchesSection';
 import { League, Team } from '../../contexts/LeagueContext';
@@ -43,13 +43,8 @@ interface FixtureFormProps {
 
 const FixtureForm: React.FC<FixtureFormProps> = ({
   formState,
-  setFormState,
-  filters,
-  setFilters,
   leagues,
-  teams,
   computedData,
-  reset,
   handleSubmit,
   onSubmit,
   register,
@@ -64,10 +59,10 @@ const FixtureForm: React.FC<FixtureFormProps> = ({
   const [loadingMessage, setLoadingMessage] = useState('');
   const [isProcessingFile, setIsProcessingFile] = useState(false);
   const [uploadedFileName, setUploadedFileName] = useState('');
-  const fileInputRef = useRef(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Manejar carga de archivo DOCX solo para feedback visual
-  const handleFileUpload = async (e) => {
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     setIsProcessingFile(true);
