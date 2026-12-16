@@ -1,7 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { CheckCircle2, ClipboardList, Camera, ScanLine, Loader2 } from 'lucide-react';
+import { CheckCircle2, ClipboardList, Camera, ScanLine, Loader2, CreditCard } from 'lucide-react';
 import { leerDni, comprimirFoto } from '../utils/dni';
+import CarnetModal from '../components/CarnetModal';
+import { DatosCarnet } from '../utils/carnet';
 import { EscuelaPublica, escuelasPublicas, inscribirJugador, subirFotoJugador } from '../services/escuelasService';
 
 const inputCls =
@@ -24,7 +26,8 @@ const InscripcionPage: React.FC = () => {
   const [acepta, setAcepta] = useState(false);
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState('');
-  const [listo, setListo] = useState<{ jugador: string; escuela: string } | null>(null);
+  const [listo, setListo] = useState<{ jugador: string; escuela: string; carnet: DatosCarnet } | null>(null);
+  const [verCarnet, setVerCarnet] = useState(false);
   const [escaneando, setEscaneando] = useState(false);
   const [dniMsg, setDniMsg] = useState<{ ok: boolean; texto: string } | null>(null);
   const [foto, setFoto] = useState<File | null>(null);
@@ -84,7 +87,19 @@ const InscripcionPage: React.FC = () => {
       const fotoPath = await subirFotoJugador(await comprimirFoto(foto));
       await inscribirJugador({ ...form, escuelaId: Number(form.escuelaId), fotoPath });
       const escuela = escuelas.find((x) => x.id === Number(form.escuelaId))?.nombre ?? '';
-      setListo({ jugador: `${form.nombre} ${form.apellido}`, escuela });
+      setListo({
+        jugador: `${form.nombre} ${form.apellido}`,
+        escuela,
+        carnet: {
+          escuela,
+          apellido: form.apellido.trim(),
+          nombre: form.nombre.trim(),
+          fechaNacimiento: form.fechaNacimiento,
+          dni: form.dni.replace(/\D/g, ''),
+          foto,
+          pendiente: true,
+        },
+      });
       setForm({ ...vacio, escuelaId: form.escuelaId, tutorNombre: form.tutorNombre, tutorTelefono: form.tutorTelefono, tutorEmail: form.tutorEmail });
       setAcepta(false);
       setFoto(null);
@@ -118,9 +133,18 @@ const InscripcionPage: React.FC = () => {
               {listo.jugador} quedó inscripto en {listo.escuela} y está <b>pendiente de aprobación</b>. Si tenés otro hijo,
               podés cargarlo abajo (dejamos tus datos completos).
             </p>
+            <button
+              type="button"
+              onClick={() => setVerCarnet(true)}
+              className="mt-3 inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-green-600 text-white text-sm font-semibold"
+            >
+              <CreditCard size={18} /> Ver carnet
+            </button>
           </div>
         </div>
       )}
+
+      {verCarnet && listo && <CarnetModal datos={listo.carnet} onCerrar={() => setVerCarnet(false)} />}
 
       <form onSubmit={enviar} className="bg-white rounded-2xl shadow-sm border border-gray-100 p-5 md:p-6 space-y-5">
         <div>

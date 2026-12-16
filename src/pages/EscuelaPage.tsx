@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Check, X, LogOut, Download, Search, Phone, School, User, Trash2 } from 'lucide-react';
+import { Check, X, LogOut, Download, Search, Phone, School, User, Trash2, CreditCard } from 'lucide-react';
 import {
   EscuelaSession,
   EscuelasError,
@@ -14,6 +14,8 @@ import {
   listarJugadores,
 } from '../services/escuelasService';
 import { cn } from '../utils/cn';
+import CarnetModal from '../components/CarnetModal';
+import { DatosCarnet } from '../utils/carnet';
 
 const inputCls =
   'w-full border border-gray-300 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500';
@@ -123,6 +125,7 @@ const PanelEscuela: React.FC<{ session: EscuelaSession; onSalir: () => void }> =
   const [ocupado, setOcupado] = useState<number | null>(null);
   const [fotos, setFotos] = useState<Record<string, string>>({});
   const [fotoGrande, setFotoGrande] = useState<string | null>(null);
+  const [carnet, setCarnet] = useState<DatosCarnet | null>(null);
 
   const manejarError = (e: unknown) => {
     if (e instanceof EscuelasError && (e.code === 'SESION_INVALIDA' || e.code === 'ESCUELA_INACTIVA')) {
@@ -281,6 +284,8 @@ const PanelEscuela: React.FC<{ session: EscuelaSession; onSalir: () => void }> =
 
       {error && <div className="mb-4 p-3 rounded-lg bg-red-50 text-red-700 text-sm">{error}</div>}
 
+      {carnet && <CarnetModal datos={carnet} onCerrar={() => setCarnet(null)} />}
+
       {fotoGrande && (
         <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4" onClick={() => setFotoGrande(null)}>
           <img src={fotoGrande} alt="Foto del jugador" className="max-h-[85vh] max-w-full rounded-xl" />
@@ -330,9 +335,28 @@ const PanelEscuela: React.FC<{ session: EscuelaSession; onSalir: () => void }> =
                     </a>
                   </p>
                 </div>
-                <span className={cn('ml-auto px-2 py-0.5 rounded-full text-xs font-medium capitalize', badge[j.estado])}>
-                  {j.estado}
-                </span>
+                <div className="ml-auto flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setCarnet({
+                        escuela: session.nombre,
+                        apellido: j.apellido,
+                        nombre: j.nombre,
+                        fechaNacimiento: j.fecha_nacimiento,
+                        dni: j.dni,
+                        foto: fotos[String(j.id)] ?? null,
+                        pendiente: j.estado !== 'aprobado',
+                      })
+                    }
+                    className="flex items-center gap-1 px-2.5 py-1 rounded-lg border text-xs font-medium text-primary-700"
+                  >
+                    <CreditCard size={14} /> Carnet
+                  </button>
+                  <span className={cn('px-2 py-0.5 rounded-full text-xs font-medium capitalize', badge[j.estado])}>
+                    {j.estado}
+                  </span>
+                </div>
               </div>
 
               <div className="flex flex-wrap items-center gap-2 mt-3">
