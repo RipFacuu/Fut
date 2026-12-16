@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { CheckCircle2, ClipboardList } from 'lucide-react';
-import { EscuelaPublica, escuelasPublicas, inscribirJugador } from '../services/escuelasService';
+import { CheckCircle2, ClipboardList, Camera, ScanLine, Loader2 } from 'lucide-react';
+import { leerDni, comprimirFoto } from '../utils/dni';
+import { EscuelaPublica, escuelasPublicas, inscribirJugador, subirFotoJugador } from '../services/escuelasService';
 
 const inputCls =
   'w-full border border-gray-300 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500';
@@ -24,6 +25,44 @@ const InscripcionPage: React.FC = () => {
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState('');
   const [listo, setListo] = useState<{ jugador: string; escuela: string } | null>(null);
+  const [escaneando, setEscaneando] = useState(false);
+  const [dniMsg, setDniMsg] = useState<{ ok: boolean; texto: string } | null>(null);
+  const [foto, setFoto] = useState<File | null>(null);
+  const [fotoPreview, setFotoPreview] = useState<string | null>(null);
+
+  const escanear = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const archivo = e.target.files?.[0];
+    e.target.value = '';
+    if (!archivo) return;
+    setEscaneando(true);
+    setDniMsg(null);
+    try {
+      const datos = await leerDni(archivo);
+      if (datos) {
+        setForm((f) => ({ ...f, ...datos }));
+        setDniMsg({ ok: true, texto: 'Listo, cargamos los datos del DNI. Revisalos antes de enviar.' });
+      } else {
+        setDniMsg({
+          ok: false,
+          texto: 'No pudimos leer el DNI. Sacá la foto del frente con buena luz, que se vea nítido el código de barras, o completá los datos a mano.',
+        });
+      }
+    } catch {
+      setDniMsg({ ok: false, texto: 'No pudimos leer el DNI. Completá los datos a mano.' });
+    } finally {
+      setEscaneando(false);
+    }
+  };
+
+  const elegirFoto = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const archivo = e.target.files?.[0];
+    if (!archivo) return;
+    setFoto(archivo);
+    setFotoPreview((prev) => {
+      if (prev) URL.revokeObjectURL(prev);
+      return URL.createObjectURL(archivo);
+    });
+  };
 
   useEffect(() => {
     escuelasPublicas()
@@ -41,11 +80,17 @@ const InscripcionPage: React.FC = () => {
     setError('');
     setEnviando(true);
     try {
-      await inscribirJugador({ ...form, escuelaId: Number(form.escuelaId) });
+      if (!foto) throw new Error('Falta la foto del jugador.');
+      const fotoPath = await subirFotoJugador(await comprimirFoto(foto));
+      await inscribirJugador({ ...form, escuelaId: Number(form.escuelaId), fotoPath });
       const escuela = escuelas.find((x) => x.id === Number(form.escuelaId))?.nombre ?? '';
       setListo({ jugador: `${form.nombre} ${form.apellido}`, escuela });
       setForm({ ...vacio, escuelaId: form.escuelaId, tutorNombre: form.tutorNombre, tutorTelefono: form.tutorTelefono, tutorEmail: form.tutorEmail });
       setAcepta(false);
+      setFoto(null);
+      setFotoPreview(null);
+      setDniMsg(null);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Ocurrió un error.');
     } finally {
@@ -92,6 +137,22 @@ const InscripcionPage: React.FC = () => {
 
         <fieldset className="space-y-3">
           <legend className="text-sm font-semibold text-gray-800 mb-1">Datos del jugador</legend>
+          <label
+            className={
+              'flex items-center justify-center gap-2 w-full border-2 border-dashed rounded-xl py-4 cursor-pointer font-medium ' +
+              (escaneando ? 'border-gray-300 text-gray-400' : 'border-primary-400 text-primary-700 bg-primary-50')
+            }
+          >
+            {escaneando ? <Loader2 className="animate-spin" size={20} /> : <ScanLine size={20} />}
+            {escaneando ? 'Leyendo DNI…' : 'Sacale una foto al frente del DNI'}
+            <input type="file" accept="image/*" className="hidden" onChange={escanear} disabled={escaneando} />
+          </label>
+          <p className="text-xs text-gray-500 -mt-1">Se completan solos el nombre, el DNI y la fecha de nacimiento.</p>
+          {dniMsg && (
+            <div className={'p-3 rounded-lg text-sm ' + (dniMsg.ok ? 'bg-green-50 text-green-700' : 'bg-yellow-50 text-yellow-800')}>
+              {dniMsg.texto}
+            </div>
+          )}
           <div className="grid gap-3 sm:grid-cols-2">
             <input className={inputCls} placeholder="Nombre *" value={form.nombre} onChange={set('nombre')} required />
             <input className={inputCls} placeholder="Apellido *" value={form.apellido} onChange={set('apellido')} required />
@@ -116,6 +177,20 @@ const InscripcionPage: React.FC = () => {
                 Fecha de nacimiento{anio && <> · Categoría <b>{anio}</b></>}
               </p>
             </div>
+          </div>
+          <div>
+            <p className="text-sm font-medium text-gray-700 mb-1">Foto del jugador *</p>
+            <label className="flex items-center gap-3 cursor-pointer">
+              <div className="w-20 h-20 rounded-xl bg-gray-100 border border-gray-200 overflow-hidden flex items-center justify-center shrink-0">
+                {fotoPreview ? (
+                  <img src={fotoPreview} alt="Foto del jugador" className="w-full h-full object-cover" />
+                ) : (
+                  <Camera className="text-gray-400" />
+                )}
+              </div>
+              <span className="text-sm text-primary-700 font-medium">{foto ? 'Cambiar foto' : 'Sacar o elegir una foto de la cara'}</span>
+              <input type="file" accept="image/*" className="hidden" onChange={elegirFoto} />
+            </label>
           </div>
         </fieldset>
 
@@ -158,7 +233,7 @@ const InscripcionPage: React.FC = () => {
         {error && <div className="p-3 rounded-lg bg-red-50 text-red-700 text-sm">{error}</div>}
 
         <button
-          disabled={enviando || !acepta}
+          disabled={enviando || !acepta || !foto}
           className="w-full bg-primary-600 hover:bg-primary-700 text-white font-semibold py-3 rounded-xl disabled:opacity-50"
         >
           {enviando ? 'Enviando…' : 'Enviar inscripción'}

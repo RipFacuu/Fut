@@ -54,6 +54,7 @@ const MENSAJES: Record<string, string> = {
   DNI_INVALIDO: 'Revisá el DNI: tiene que tener entre 7 y 9 números.',
   FECHA_INVALIDA: 'Revisá la fecha de nacimiento.',
   YA_INSCRIPTO: 'Este DNI ya está inscripto en esa escuela.',
+  FOTO_INVALIDA: 'No se pudo guardar la foto. Probá de nuevo.',
   JUGADOR_NO_ENCONTRADO: 'No se encontró el jugador.',
 };
 
@@ -118,6 +119,7 @@ export async function inscribirJugador(datos: {
   tutorNombre: string;
   tutorTelefono: string;
   tutorEmail?: string;
+  fotoPath?: string | null;
 }): Promise<void> {
   await rpc('inscribir_jugador', {
     p_escuela_id: datos.escuelaId,
@@ -128,7 +130,15 @@ export async function inscribirJugador(datos: {
     p_tutor_nombre: datos.tutorNombre,
     p_tutor_telefono: datos.tutorTelefono,
     p_tutor_email: datos.tutorEmail || null,
+    p_foto_path: datos.fotoPath ?? null,
   });
+}
+
+export async function subirFotoJugador(foto: Blob): Promise<string> {
+  const path = `inscripciones/${crypto.randomUUID()}.jpg`;
+  const { error } = await supabase.storage.from('fotos-jugadores').upload(path, foto, { contentType: 'image/jpeg' });
+  if (error) throw new EscuelasError('FOTO_INVALIDA');
+  return path;
 }
 
 // ---------- Escuela ----------
@@ -177,4 +187,12 @@ export async function actualizarJugador(
     p_seguro: cambios.seguro ?? null,
     p_observaciones: cambios.observaciones ?? null,
   });
+}
+
+export async function fotosEscuela(): Promise<Record<string, string>> {
+  const { data, error } = await supabase.functions.invoke('fotos-escuela', {
+    body: { token: getEscuelaSession()?.token },
+  });
+  if (error || !data?.fotos) return {};
+  return data.fotos as Record<string, string>;
 }

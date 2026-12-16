@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Check, X, LogOut, Download, Search, Phone, School } from 'lucide-react';
+import { Check, X, LogOut, Download, Search, Phone, School, User } from 'lucide-react';
 import {
   EscuelaSession,
   EscuelasError,
@@ -8,6 +8,7 @@ import {
   actualizarJugador,
   escuelaLogin,
   escuelaLogout,
+  fotosEscuela,
   getEscuelaSession,
   listarJugadores,
 } from '../services/escuelasService';
@@ -119,6 +120,8 @@ const PanelEscuela: React.FC<{ session: EscuelaSession; onSalir: () => void }> =
   const [filtro, setFiltro] = useState<EstadoJugador | 'todos'>('pendiente');
   const [busqueda, setBusqueda] = useState('');
   const [ocupado, setOcupado] = useState<number | null>(null);
+  const [fotos, setFotos] = useState<Record<string, string>>({});
+  const [fotoGrande, setFotoGrande] = useState<string | null>(null);
 
   const manejarError = (e: unknown) => {
     if (e instanceof EscuelasError && (e.code === 'SESION_INVALIDA' || e.code === 'ESCUELA_INACTIVA')) {
@@ -132,6 +135,7 @@ const PanelEscuela: React.FC<{ session: EscuelaSession; onSalir: () => void }> =
     setCargando(true);
     try {
       setJugadores(await listarJugadores());
+      fotosEscuela().then(setFotos).catch(() => undefined);
     } catch (e) {
       manejarError(e);
     } finally {
@@ -262,6 +266,12 @@ const PanelEscuela: React.FC<{ session: EscuelaSession; onSalir: () => void }> =
 
       {error && <div className="mb-4 p-3 rounded-lg bg-red-50 text-red-700 text-sm">{error}</div>}
 
+      {fotoGrande && (
+        <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4" onClick={() => setFotoGrande(null)}>
+          <img src={fotoGrande} alt="Foto del jugador" className="max-h-[85vh] max-w-full rounded-xl" />
+        </div>
+      )}
+
       {cargando ? (
         <p className="text-gray-500 text-sm">Cargando…</p>
       ) : visibles.length === 0 ? (
@@ -274,7 +284,18 @@ const PanelEscuela: React.FC<{ session: EscuelaSession; onSalir: () => void }> =
         <div className="space-y-3">
           {visibles.map((j) => (
             <div key={j.id} className="bg-white rounded-xl border border-gray-100 shadow-sm p-4">
-              <div className="flex flex-wrap items-start gap-2">
+              <div className="flex flex-wrap items-start gap-3">
+                <button
+                  type="button"
+                  onClick={() => fotos[String(j.id)] && setFotoGrande(fotos[String(j.id)])}
+                  className="w-14 h-14 rounded-xl bg-gray-100 overflow-hidden flex items-center justify-center shrink-0"
+                >
+                  {fotos[String(j.id)] ? (
+                    <img src={fotos[String(j.id)]} alt={`Foto de ${j.nombre}`} className="w-full h-full object-cover" />
+                  ) : (
+                    <User className="text-gray-400" />
+                  )}
+                </button>
                 <div className="min-w-0">
                   <p className="font-semibold">
                     {j.apellido}, {j.nombre}
