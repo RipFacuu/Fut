@@ -29,24 +29,30 @@ interface AuthProviderProps {
 }
 
 export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
-  const [user, setUser] = useState<User | null>(null);
-  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
+  // Se lee la sesión guardada al arrancar, así recargar una página del admin no te saca
+  const sesionGuardada = (): User | null => {
+    try {
+      const raw = localStorage.getItem('auth_token');
+      if (!raw || !localStorage.getItem(ADMIN_TOKEN_KEY)) return null;
+      const parsed = JSON.parse(raw);
+      return { id: parsed.id, username: parsed.username };
+    } catch {
+      return null;
+    }
+  };
+  const [user, setUser] = useState<User | null>(sesionGuardada);
+  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(() => sesionGuardada() !== null);
   
   useEffect(() => {
-    const token = localStorage.getItem('auth_token');
-    if (!token) return;
-    try {
-      const parsed = JSON.parse(token);
-      // Sin token de sesión válido en la base, hay que volver a iniciar sesión
-      if (!localStorage.getItem(ADMIN_TOKEN_KEY)) throw new Error('sin sesion');
-      setUser({ id: parsed.id, username: parsed.username });
-      setIsAuthenticated(true);
-      supabase.rpc('admin_check').then(({ data, error }) => {
-        if (!error && data === false) logout();
-      });
-    } catch {
+    if (!localStorage.getItem('auth_token')) return;
+    if (!sesionGuardada()) {
       logout();
+      return;
     }
+    // Si la sesión venció en la base, se pide iniciar sesión de nuevo
+    supabase.rpc('admin_check').then(({ data, error }) => {
+      if (!error && data === false) logout();
+    });
   }, []);
 
   const login = async (email: string, password: string): Promise<boolean> => {
