@@ -29,7 +29,26 @@ interface StandingData {
 const supabaseUrl = 'https://ejogflpgbhqrsikkzvhq.supabase.co'
 const supabaseKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVqb2dmbHBnYmhxcnNpa2t6dmhxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYzOTUxOTksImV4cCI6MjExMTk3MTE5OX0.j9SU_dw16wMi2tvsSZYKHwziSBihTBOtvU9lh52m00s'
 
-export const supabase = createClient<Database>(supabaseUrl, supabaseKey)
+// Si hay un admin logueado, cada pedido lleva su token de sesión.
+// La base solo permite modificar datos cuando ese token es válido.
+const fetchConToken: typeof fetch = (input, init = {}) => {
+  let token: string | null = null
+  try {
+    token = localStorage.getItem('admin_rpc_token')
+  } catch {
+    token = null
+  }
+  const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
+  // Solo a la API de datos (las funciones y el storage tienen su propio CORS)
+  if (!token || !url.includes('/rest/v1/')) return fetch(input, init)
+  const headers = new Headers(init.headers || (input instanceof Request ? input.headers : undefined))
+  headers.set('x-admin-token', token)
+  return fetch(input, { ...init, headers })
+}
+
+export const supabase = createClient<Database>(supabaseUrl, supabaseKey, {
+  global: { fetch: fetchConToken },
+})
 
 /**
  * Actualiza el orden de posiciones en la tabla posiciones_editable
