@@ -2,8 +2,10 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
 // https://vitejs.dev/config/
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   plugins: [react()],
+  // En producción se quitan los console.log de depuración
+  esbuild: mode === 'production' ? { pure: ['console.log', 'console.debug'] } : {},
   optimizeDeps: {
     exclude: ['lucide-react'],
   },
@@ -13,10 +15,10 @@ export default defineConfig({
         manualChunks: undefined,
       },
     },
-    target: 'esnext',
+    target: 'es2020',
     minify: 'esbuild',
   },
   define: {
     global: 'globalThis',
   },
-});
+}));

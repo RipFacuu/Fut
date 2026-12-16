@@ -1,49 +1,45 @@
-import React, { useEffect, useState } from 'react';
+import React, { lazy, Suspense, useEffect } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider } from './contexts/AuthContext';
 import { LeagueProvider } from './contexts/LeagueContext';
 import Layout from './components/Layout';
 import HomePage from './pages/HomePage';
 import LeaguePage from './pages/LeaguePage';
-import AdminLogin from './pages/AdminLogin';
-import AdminDashboard from './pages/AdminDashboard';
 import ProtectedRoute from './components/ProtectedRoute';
-import InscripcionPage from './pages/InscripcionPage';
-import EscuelaPage from './pages/EscuelaPage';
-import EscuelasPage from './pages/admin/EscuelasPage';
-import TeamsPage from './pages/admin/TeamsPage';
-import FixturesPage from './pages/admin/FixturesPage';
-import ResultsPage from './pages/admin/ResultsPage';
-import StandingsPage from './pages/admin/StandingsPage';
-import CategoriesPage from './pages/admin/CategoriesPage';
-import ZonesPage from './pages/admin/ZonesPage';
 import NotFoundPage from './pages/NotFoundPage';
-import FlyersPage from './pages/admin/FlyersPage';
-import LeaguesPage from './pages/admin/LeaguesPage';
 import { clearAllCache } from './hooks/useDataLoader';
-import { testSupabaseQueries } from './utils/debugSupabase';
+
+// Se descargan solo cuando alguien entra a esas secciones
+const InscripcionPage = lazy(() => import('./pages/InscripcionPage'));
+const EscuelaPage = lazy(() => import('./pages/EscuelaPage'));
+const EscuelasPage = lazy(() => import('./pages/admin/EscuelasPage'));
+const TeamsPage = lazy(() => import('./pages/admin/TeamsPage'));
+const FixturesPage = lazy(() => import('./pages/admin/FixturesPage'));
+const ResultsPage = lazy(() => import('./pages/admin/ResultsPage'));
+const StandingsPage = lazy(() => import('./pages/admin/StandingsPage'));
+const CategoriesPage = lazy(() => import('./pages/admin/CategoriesPage'));
+const ZonesPage = lazy(() => import('./pages/admin/ZonesPage'));
+const FlyersPage = lazy(() => import('./pages/admin/FlyersPage'));
+const LeaguesPage = lazy(() => import('./pages/admin/LeaguesPage'));
+const AdminDashboard = lazy(() => import('./pages/AdminDashboard'));
+const AdminLogin = lazy(() => import('./pages/AdminLogin'));
+
+const Cargando: React.FC = () => (
+  <div className="flex justify-center py-16">
+    <div className="w-8 h-8 border-4 border-primary-200 border-t-primary-600 rounded-full animate-spin" />
+  </div>
+);
 
 const App: React.FC = () => {
-  const [cacheCleared, setCacheCleared] = useState(false);
-
   useEffect(() => {
-    if (!cacheCleared) {
-      // Limpiar caché al iniciar la app para cargar datos con los nuevos IDs
-      console.log('🧹 Limpiando caché global...');
-      clearAllCache();
-      setCacheCleared(true);
-      console.log('✅ Caché limpiada');
-
-      // Ejecutar tests de Supabase
-      console.log('🔬 Ejecutando tests de Supabase...');
-      testSupabaseQueries();
-    }
-  }, [cacheCleared]);
+    clearAllCache();
+  }, []);
 
   return (
     <AuthProvider>
       <LeagueProvider>
           <Router future={{ v7_relativeSplatPath: true }}>
+            <Suspense fallback={<Cargando />}>
             <Routes>
               <Route path="/" element={<Layout />}>
                 <Route index element={<HomePage />} />
@@ -73,6 +69,7 @@ const App: React.FC = () => {
               
               {/* Rutas de usuario (fuera del Layout para evitar el header admin) */}
             </Routes>
+            </Suspense>
           </Router>
       </LeagueProvider>
     </AuthProvider>

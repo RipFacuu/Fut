@@ -272,7 +272,7 @@ export const LeagueProvider: React.FC<LeagueProviderProps> = ({ children }) => {
   // Estados usando el hook personalizado con caché
   const { data: leagues, refresh: refreshLeagues } = useDataLoader<League>(SupabaseService.getLeagues, [], 'leagues');
   const { data: zones, refresh: refreshZones } = useDataLoader<Zone>(zonesService.getAllZones, [], 'zones');
-  const { data: courses, refresh: refreshCourses } = useDataLoader<Course>(SupabaseService.getAllCourses, [], 'courses');
+  const courses: Course[] = []; // Cursos ya no se usan (reemplazados por la lista de buena fe)
 
   // Cargar todas las categorías directamente
   const { data: categories, refresh: refreshCategories } = useDataLoader<Category>(
