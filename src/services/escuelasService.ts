@@ -6,7 +6,7 @@ export const ESCUELA_SESSION_KEY = 'escuela_session';
 export interface EscuelaAdmin {
   id: number;
   nombre: string;
-  usuario: string;
+  usuario: string | null;
   activo: boolean;
   created_at: string;
   total: number;
@@ -98,6 +98,10 @@ export async function actualizarEscuela(id: number, cambios: { nombre?: string; 
     p_activo: cambios.activo ?? null,
     p_password: cambios.password ?? null,
   });
+}
+
+export async function asignarUsuario(id: number, usuario: string, password: string): Promise<void> {
+  await rpc('admin_asignar_usuario', { p_token: getAdminToken(), p_id: id, p_usuario: usuario, p_password: password });
 }
 
 // ---------- Público (padres) ----------

@@ -1,11 +1,12 @@
 import React, { useEffect, useState } from 'react';
-import { Plus, KeyRound, Power, Pencil, X, Save, School } from 'lucide-react';
+import { Plus, KeyRound, Power, Pencil, X, Save, School, UserPlus } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import {
   EscuelaAdmin,
   EscuelasError,
   actualizarEscuela,
+  asignarUsuario,
   crearEscuela,
   getAdminToken,
   listarEscuelas,
@@ -25,6 +26,8 @@ const EscuelasPage: React.FC = () => {
   const [form, setForm] = useState({ nombre: '', usuario: '', password: '' });
   const [editando, setEditando] = useState<{ id: number; nombre: string } | null>(null);
   const [cambiandoPass, setCambiandoPass] = useState<{ id: number; password: string } | null>(null);
+  const [asignando, setAsignando] = useState<{ id: number; usuario: string; password: string } | null>(null);
+  const [buscar, setBuscar] = useState('');
   const [guardando, setGuardando] = useState(false);
 
   const sinToken = !getAdminToken();
@@ -108,7 +111,7 @@ const EscuelasPage: React.FC = () => {
             <School size={22} /> Escuelas
           </h2>
           <p className="text-sm text-gray-500">
-            Cada escuela entra en <span className="font-medium">/escuela</span> con su usuario para aprobar a sus jugadores.
+            Asigná usuario y contraseña a cada escuela. Con eso entra en <span className="font-medium">tuligalp.com/escuela</span> y aprueba a sus jugadores.
           </p>
         </div>
         <button
@@ -166,6 +169,15 @@ const EscuelasPage: React.FC = () => {
         </form>
       )}
 
+      {escuelas.length > 0 && (
+        <input
+          className={inputCls + ' mb-4 max-w-sm'}
+          placeholder="Buscar escuela"
+          value={buscar}
+          onChange={(e) => setBuscar(e.target.value)}
+        />
+      )}
+
       {cargando ? (
         <p className="text-gray-500 text-sm">Cargando…</p>
       ) : escuelas.length === 0 ? (
@@ -185,7 +197,9 @@ const EscuelasPage: React.FC = () => {
               </tr>
             </thead>
             <tbody>
-              {escuelas.map((esc) => (
+              {escuelas
+                .filter((esc) => esc.nombre.toLowerCase().includes(buscar.trim().toLowerCase()))
+                .map((esc) => (
                 <tr key={esc.id} className="border-b last:border-0 align-top">
                   <td className="py-2 pr-3">
                     {editando?.id === esc.id ? (
@@ -240,8 +254,43 @@ const EscuelasPage: React.FC = () => {
                         </button>
                       </div>
                     )}
+                    {asignando?.id === esc.id && (
+                      <div className="grid gap-1 mt-2 sm:grid-cols-[1fr_1fr_auto_auto]">
+                        <input
+                          className={inputCls}
+                          placeholder="Usuario"
+                          autoCapitalize="none"
+                          value={asignando.usuario}
+                          onChange={(e) => setAsignando({ ...asignando, usuario: e.target.value.replace(/\s/g, '') })}
+                        />
+                        <input
+                          className={inputCls}
+                          placeholder="Contraseña (mín. 6)"
+                          value={asignando.password}
+                          onChange={(e) => setAsignando({ ...asignando, password: e.target.value })}
+                        />
+                        <button
+                          title="Guardar usuario"
+                          disabled={!asignando.usuario || asignando.password.length < 6}
+                          onClick={() =>
+                            ejecutar(async () => {
+                              await asignarUsuario(esc.id, asignando.usuario, asignando.password);
+                              setAsignando(null);
+                            }, `Usuario asignado a ${esc.nombre}: ${asignando.usuario.toLowerCase()}`)
+                          }
+                          className="p-2 text-green-700 disabled:opacity-40"
+                        >
+                          <Save size={16} />
+                        </button>
+                        <button title="Cancelar" onClick={() => setAsignando(null)} className="p-2 text-gray-500">
+                          <X size={16} />
+                        </button>
+                      </div>
+                    )}
                   </td>
-                  <td className="py-2 pr-3 font-mono">{esc.usuario}</td>
+                  <td className="py-2 pr-3 font-mono">
+                    {esc.usuario ?? <span className="font-sans text-xs text-gray-400">Sin usuario</span>}
+                  </td>
                   <td className="py-2 pr-3 text-center">{esc.total}</td>
                   <td className="py-2 pr-3 text-center">{esc.pendientes}</td>
                   <td className="py-2 pr-3 text-center">{esc.aprobados}</td>
@@ -263,13 +312,23 @@ const EscuelasPage: React.FC = () => {
                     >
                       <Pencil size={16} />
                     </button>
-                    <button
-                      title="Cambiar contraseña"
-                      onClick={() => setCambiandoPass({ id: esc.id, password: '' })}
-                      className="p-2 text-gray-600 hover:text-primary-700"
-                    >
-                      <KeyRound size={16} />
-                    </button>
+                    {esc.usuario ? (
+                      <button
+                        title="Cambiar contraseña"
+                        onClick={() => setCambiandoPass({ id: esc.id, password: '' })}
+                        className="p-2 text-gray-600 hover:text-primary-700"
+                      >
+                        <KeyRound size={16} />
+                      </button>
+                    ) : (
+                      <button
+                        title="Asignar usuario y contraseña"
+                        onClick={() => setAsignando({ id: esc.id, usuario: '', password: '' })}
+                        className="inline-flex items-center gap-1 px-2 py-1 mr-1 rounded-md bg-primary-600 text-white text-xs"
+                      >
+                        <UserPlus size={14} /> Asignar usuario
+                      </button>
+                    )}
                     <button
                       title={esc.activo ? 'Desactivar' : 'Activar'}
                       onClick={() =>
