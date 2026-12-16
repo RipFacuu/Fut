@@ -114,3 +114,46 @@ export async function generarFrenteCarnet(d: DatosCarnet): Promise<string> {
 
   return canvas.toDataURL('image/jpeg', 0.92);
 }
+
+const aDataUrl = async (src: string) => {
+  const blob = await (await fetch(src)).blob();
+  return new Promise<string>((ok) => {
+    const r = new FileReader();
+    r.onload = () => ok(r.result as string);
+    r.readAsDataURL(blob);
+  });
+};
+
+/**
+ * Genera un PDF A4 listo para imprimir: frente y dorso uno al lado del otro,
+ * a tamaño carnet (9 x 5 cm). Se recorta por la línea punteada y se dobla al medio.
+ */
+export async function descargarCarnetPdf(frente: string, nombreArchivo: string, titulo: string): Promise<void> {
+  const { jsPDF } = await import('jspdf');
+  const dorso = await aDataUrl('/carnet/dorso.jpg');
+  const pdf = new jsPDF({ unit: 'mm', format: 'a4' });
+  const w = 90;
+  const h = (w * 756) / 1344; // 50.6 mm
+  const x = (210 - w * 2) / 2;
+  const y = 30;
+
+  pdf.setFontSize(12);
+  pdf.text(titulo, 105, 16, { align: 'center' });
+  pdf.setFontSize(9);
+  pdf.setTextColor(110);
+  pdf.text('Recortá por la línea punteada exterior y doblá por la línea del medio.', 105, 22, { align: 'center' });
+
+  pdf.addImage(frente, 'JPEG', x, y, w, h);
+  pdf.addImage(dorso, 'JPEG', x + w, y, w, h);
+
+  pdf.setDrawColor(120);
+  pdf.setLineWidth(0.2);
+  pdf.setLineDashPattern([1.5, 1.5], 0);
+  pdf.rect(x, y, w * 2, h);
+  pdf.line(x + w, y - 3, x + w, y + h + 3);
+  pdf.setLineDashPattern([], 0);
+  pdf.text('FRENTE', x + w / 2, y + h + 6, { align: 'center' });
+  pdf.text('DORSO', x + w + w / 2, y + h + 6, { align: 'center' });
+
+  pdf.save(`${nombreArchivo}.pdf`);
+}

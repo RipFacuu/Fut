@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Download, Loader2, RefreshCw, X } from 'lucide-react';
-import { DatosCarnet, generarFrenteCarnet } from '../utils/carnet';
+import { Download, Loader2, Printer, RefreshCw, X } from 'lucide-react';
+import { DatosCarnet, descargarCarnetPdf, generarFrenteCarnet } from '../utils/carnet';
 
 const CarnetModal: React.FC<{ datos: DatosCarnet; onCerrar: () => void }> = ({ datos, onCerrar }) => {
   const [frente, setFrente] = useState<string | null>(null);
@@ -17,9 +17,21 @@ const CarnetModal: React.FC<{ datos: DatosCarnet; onCerrar: () => void }> = ({ d
     };
   }, [datos]);
 
+  const nombre = `carnet-${datos.apellido}-${datos.nombre}`.toLowerCase().replace(/\s+/g, '-');
+  const [armandoPdf, setArmandoPdf] = useState(false);
+
+  const imprimir = async () => {
+    if (!frente) return;
+    setArmandoPdf(true);
+    try {
+      await descargarCarnetPdf(frente, nombre, `Carnet de ${datos.apellido}, ${datos.nombre} — ${datos.escuela}`);
+    } finally {
+      setArmandoPdf(false);
+    }
+  };
+
   const descargar = () => {
     const a = document.createElement('a');
-    const nombre = `carnet-${datos.apellido}-${datos.nombre}`.toLowerCase().replace(/\s+/g, '-');
     if (lado === 'frente' && frente) {
       a.href = frente;
       a.download = `${nombre}-frente.jpg`;
@@ -60,11 +72,18 @@ const CarnetModal: React.FC<{ datos: DatosCarnet; onCerrar: () => void }> = ({ d
             <RefreshCw size={16} /> Ver {lado === 'frente' ? 'dorso' : 'frente'}
           </button>
           <button
+            onClick={imprimir}
+            disabled={!frente || armandoPdf}
+            className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-green-600 text-white text-sm font-medium disabled:opacity-50"
+          >
+            {armandoPdf ? <Loader2 size={16} className="animate-spin" /> : <Printer size={16} />} Descargar para imprimir (PDF)
+          </button>
+          <button
             onClick={descargar}
             disabled={lado === 'frente' && !frente}
             className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-primary-600 text-white text-sm font-medium disabled:opacity-50"
           >
-            <Download size={16} /> Descargar {lado}
+            <Download size={16} /> Imagen del {lado}
           </button>
         </div>
         {datos.pendiente && (
