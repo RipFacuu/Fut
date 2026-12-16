@@ -1,0 +1,176 @@
+import { supabase } from '../lib/supabase';
+
+export const ADMIN_TOKEN_KEY = 'admin_rpc_token';
+export const ESCUELA_SESSION_KEY = 'escuela_session';
+
+export interface EscuelaAdmin {
+  id: number;
+  nombre: string;
+  usuario: string;
+  activo: boolean;
+  created_at: string;
+  total: number;
+  pendientes: number;
+  aprobados: number;
+}
+
+export interface EscuelaPublica {
+  id: number;
+  nombre: string;
+}
+
+export type EstadoJugador = 'pendiente' | 'aprobado' | 'rechazado';
+
+export interface Jugador {
+  id: number;
+  nombre: string;
+  apellido: string;
+  dni: string;
+  fecha_nacimiento: string;
+  tutor_nombre: string;
+  tutor_telefono: string;
+  tutor_email: string | null;
+  estado: EstadoJugador;
+  carnet: boolean;
+  cuota_al_dia: boolean;
+  seguro_pago: boolean;
+  observaciones: string | null;
+  created_at: string;
+}
+
+export interface EscuelaSession {
+  token: string;
+  nombre: string;
+}
+
+const MENSAJES: Record<string, string> = {
+  SESION_INVALIDA: 'Tu sesión venció. Volvé a iniciar sesión.',
+  ESCUELA_INACTIVA: 'Esta escuela está desactivada. Consultá con la liga.',
+  CREDENCIALES_INVALIDAS: 'Usuario o contraseña incorrectos.',
+  USUARIO_EXISTE: 'Ya existe una escuela con ese usuario.',
+  PASSWORD_CORTA: 'La contraseña tiene que tener al menos 6 caracteres.',
+  DATOS_INCOMPLETOS: 'Completá todos los campos obligatorios.',
+  ESCUELA_INVALIDA: 'La escuela elegida no está disponible.',
+  DNI_INVALIDO: 'Revisá el DNI: tiene que tener entre 7 y 9 números.',
+  FECHA_INVALIDA: 'Revisá la fecha de nacimiento.',
+  YA_INSCRIPTO: 'Este DNI ya está inscripto en esa escuela.',
+  JUGADOR_NO_ENCONTRADO: 'No se encontró el jugador.',
+};
+
+export class EscuelasError extends Error {
+  code: string;
+  constructor(code: string) {
+    super(MENSAJES[code] ?? 'Ocurrió un error. Probá de nuevo en unos minutos.');
+    this.code = code;
+  }
+}
+
+async function rpc<T>(fn: string, params: Record<string, unknown> = {}): Promise<T> {
+  const { data, error } = await supabase.rpc(fn as never, params as never);
+  if (error) {
+    const code = Object.keys(MENSAJES).find((k) => error.message?.includes(k)) ?? 'DESCONOCIDO';
+    throw new EscuelasError(code);
+  }
+  return data as T;
+}
+
+// ---------- Admin ----------
+export const getAdminToken = () => localStorage.getItem(ADMIN_TOKEN_KEY);
+
+export async function adminLoginRpc(email: string, password: string): Promise<void> {
+  const token = await rpc<string>('admin_login', { p_email: email, p_password: password });
+  localStorage.setItem(ADMIN_TOKEN_KEY, token);
+}
+
+export async function listarEscuelas(): Promise<EscuelaAdmin[]> {
+  return rpc<EscuelaAdmin[]>('admin_listar_escuelas', { p_token: getAdminToken() });
+}
+
+export async function crearEscuela(nombre: string, usuario: string, password: string): Promise<void> {
+  await rpc('admin_crear_escuela', { p_token: getAdminToken(), p_nombre: nombre, p_usuario: usuario, p_password: password });
+}
+
+export async function actualizarEscuela(id: number, cambios: { nombre?: string; activo?: boolean; password?: string }): Promise<void> {
+  await rpc('admin_actualizar_escuela', {
+    p_token: getAdminToken(),
+    p_id: id,
+    p_nombre: cambios.nombre ?? null,
+    p_activo: cambios.activo ?? null,
+    p_password: cambios.password ?? null,
+  });
+}
+
+// ---------- Público (padres) ----------
+export async function escuelasPublicas(): Promise<EscuelaPublica[]> {
+  return rpc<EscuelaPublica[]>('escuelas_publicas');
+}
+
+export async function inscribirJugador(datos: {
+  escuelaId: number;
+  nombre: string;
+  apellido: string;
+  dni: string;
+  fechaNacimiento: string;
+  tutorNombre: string;
+  tutorTelefono: string;
+  tutorEmail?: string;
+}): Promise<void> {
+  await rpc('inscribir_jugador', {
+    p_escuela_id: datos.escuelaId,
+    p_nombre: datos.nombre,
+    p_apellido: datos.apellido,
+    p_dni: datos.dni,
+    p_fecha_nacimiento: datos.fechaNacimiento,
+    p_tutor_nombre: datos.tutorNombre,
+    p_tutor_telefono: datos.tutorTelefono,
+    p_tutor_email: datos.tutorEmail || null,
+  });
+}
+
+// ---------- Escuela ----------
+export function getEscuelaSession(): EscuelaSession | null {
+  try {
+    const raw = localStorage.getItem(ESCUELA_SESSION_KEY);
+    return raw ? (JSON.parse(raw) as EscuelaSession) : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function escuelaLogin(usuario: string, password: string): Promise<EscuelaSession> {
+  const rows = await rpc<EscuelaSession[]>('escuela_login', { p_usuario: usuario, p_password: password });
+  const session = rows[0];
+  localStorage.setItem(ESCUELA_SESSION_KEY, JSON.stringify(session));
+  return session;
+}
+
+export async function escuelaLogout(): Promise<void> {
+  const s = getEscuelaSession();
+  localStorage.removeItem(ESCUELA_SESSION_KEY);
+  if (s) {
+    try {
+      await rpc('cerrar_sesion', { p_token: s.token });
+    } catch {
+      /* sin importancia */
+    }
+  }
+}
+
+export async function listarJugadores(): Promise<Jugador[]> {
+  return rpc<Jugador[]>('escuela_jugadores', { p_token: getEscuelaSession()?.token });
+}
+
+export async function actualizarJugador(
+  id: number,
+  cambios: { estado?: EstadoJugador; carnet?: boolean; cuota?: boolean; seguro?: boolean; observaciones?: string }
+): Promise<void> {
+  await rpc('escuela_actualizar_jugador', {
+    p_token: getEscuelaSession()?.token,
+    p_id: id,
+    p_estado: cambios.estado ?? null,
+    p_carnet: cambios.carnet ?? null,
+    p_cuota: cambios.cuota ?? null,
+    p_seguro: cambios.seguro ?? null,
+    p_observaciones: cambios.observaciones ?? null,
+  });
+}

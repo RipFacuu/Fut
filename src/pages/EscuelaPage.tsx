@@ -1,0 +1,356 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import { Check, X, LogOut, Download, Search, Phone, School } from 'lucide-react';
+import {
+  EscuelaSession,
+  EscuelasError,
+  EstadoJugador,
+  Jugador,
+  actualizarJugador,
+  escuelaLogin,
+  escuelaLogout,
+  getEscuelaSession,
+  listarJugadores,
+} from '../services/escuelasService';
+import { cn } from '../utils/cn';
+
+const inputCls =
+  'w-full border border-gray-300 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500';
+
+const ESTADOS: { key: EstadoJugador | 'todos'; label: string }[] = [
+  { key: 'pendiente', label: 'Pendientes' },
+  { key: 'aprobado', label: 'Aprobados' },
+  { key: 'rechazado', label: 'Rechazados' },
+  { key: 'todos', label: 'Todos' },
+];
+
+const badge: Record<EstadoJugador, string> = {
+  pendiente: 'bg-yellow-100 text-yellow-800',
+  aprobado: 'bg-green-100 text-green-700',
+  rechazado: 'bg-red-100 text-red-700',
+};
+
+const formatoFecha = (iso: string) => {
+  const [a, m, d] = iso.slice(0, 10).split('-');
+  return `${d}/${m}/${a}`;
+};
+
+// ---------------- Login ----------------
+const LoginEscuela: React.FC<{ onLogin: (s: EscuelaSession) => void }> = ({ onLogin }) => {
+  const [usuario, setUsuario] = useState('');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState('');
+  const [cargando, setCargando] = useState(false);
+
+  const enviar = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError('');
+    setCargando(true);
+    try {
+      onLogin(await escuelaLogin(usuario, password));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Ocurrió un error.');
+    } finally {
+      setCargando(false);
+    }
+  };
+
+  return (
+    <div className="container mx-auto px-4 py-12 max-w-sm">
+      <form onSubmit={enviar} className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 space-y-4">
+        <div className="text-center">
+          <School className="mx-auto text-primary-600 mb-2" size={36} />
+          <h1 className="text-xl font-bold">Acceso escuelas</h1>
+          <p className="text-sm text-gray-500">Ingresá con el usuario que te dio la liga.</p>
+        </div>
+        <input
+          className={inputCls}
+          placeholder="Usuario"
+          autoCapitalize="none"
+          value={usuario}
+          onChange={(e) => setUsuario(e.target.value)}
+          required
+        />
+        <input
+          className={inputCls}
+          type="password"
+          placeholder="Contraseña"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          required
+        />
+        {error && <div className="p-3 rounded-lg bg-red-50 text-red-700 text-sm">{error}</div>}
+        <button
+          disabled={cargando}
+          className="w-full bg-primary-600 hover:bg-primary-700 text-white font-semibold py-2.5 rounded-xl disabled:opacity-50"
+        >
+          {cargando ? 'Ingresando…' : 'Ingresar'}
+        </button>
+      </form>
+    </div>
+  );
+};
+
+// ---------------- Toggle ----------------
+const Toggle: React.FC<{ label: string; valor: boolean; onChange: () => void; disabled?: boolean }> = ({
+  label,
+  valor,
+  onChange,
+  disabled,
+}) => (
+  <button
+    type="button"
+    disabled={disabled}
+    onClick={onChange}
+    className={cn(
+      'px-2.5 py-1 rounded-full text-xs font-medium border transition-colors disabled:opacity-50',
+      valor ? 'bg-green-600 text-white border-green-600' : 'bg-white text-gray-600 border-gray-300'
+    )}
+  >
+    {valor ? '✓ ' : ''}
+    {label}
+  </button>
+);
+
+// ---------------- Panel ----------------
+const PanelEscuela: React.FC<{ session: EscuelaSession; onSalir: () => void }> = ({ session, onSalir }) => {
+  const [jugadores, setJugadores] = useState<Jugador[]>([]);
+  const [cargando, setCargando] = useState(true);
+  const [error, setError] = useState('');
+  const [filtro, setFiltro] = useState<EstadoJugador | 'todos'>('pendiente');
+  const [busqueda, setBusqueda] = useState('');
+  const [ocupado, setOcupado] = useState<number | null>(null);
+
+  const manejarError = (e: unknown) => {
+    if (e instanceof EscuelasError && (e.code === 'SESION_INVALIDA' || e.code === 'ESCUELA_INACTIVA')) {
+      onSalir();
+      return;
+    }
+    setError(e instanceof Error ? e.message : 'Ocurrió un error.');
+  };
+
+  const cargar = async () => {
+    setCargando(true);
+    try {
+      setJugadores(await listarJugadores());
+    } catch (e) {
+      manejarError(e);
+    } finally {
+      setCargando(false);
+    }
+  };
+
+  useEffect(() => {
+    cargar();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const cambiar = async (
+    j: Jugador,
+    cambios: { estado?: EstadoJugador; carnet?: boolean; cuota?: boolean; seguro?: boolean }
+  ) => {
+    setOcupado(j.id);
+    setError('');
+    try {
+      await actualizarJugador(j.id, cambios);
+      setJugadores((prev) =>
+        prev.map((x) =>
+          x.id === j.id
+            ? {
+                ...x,
+                estado: cambios.estado ?? x.estado,
+                carnet: cambios.carnet ?? x.carnet,
+                cuota_al_dia: cambios.cuota ?? x.cuota_al_dia,
+                seguro_pago: cambios.seguro ?? x.seguro_pago,
+              }
+            : x
+        )
+      );
+    } catch (e) {
+      manejarError(e);
+    } finally {
+      setOcupado(null);
+    }
+  };
+
+  const conteo = useMemo(() => {
+    const c: Record<string, number> = { pendiente: 0, aprobado: 0, rechazado: 0, todos: jugadores.length };
+    jugadores.forEach((j) => (c[j.estado] += 1));
+    return c;
+  }, [jugadores]);
+
+  const visibles = useMemo(() => {
+    const q = busqueda.trim().toLowerCase();
+    return jugadores.filter(
+      (j) =>
+        (filtro === 'todos' || j.estado === filtro) &&
+        (!q || `${j.nombre} ${j.apellido} ${j.dni}`.toLowerCase().includes(q))
+    );
+  }, [jugadores, filtro, busqueda]);
+
+  const exportar = () => {
+    const filas = [
+      ['Apellido', 'Nombre', 'DNI', 'Nacimiento', 'Categoría', 'Estado', 'Carnet', 'Cuota al día', 'Seguro', 'Tutor', 'Teléfono', 'Email'],
+      ...jugadores.map((j) => [
+        j.apellido,
+        j.nombre,
+        j.dni,
+        formatoFecha(j.fecha_nacimiento),
+        j.fecha_nacimiento.slice(0, 4),
+        j.estado,
+        j.carnet ? 'Sí' : 'No',
+        j.cuota_al_dia ? 'Sí' : 'No',
+        j.seguro_pago ? 'Sí' : 'No',
+        j.tutor_nombre,
+        j.tutor_telefono,
+        j.tutor_email ?? '',
+      ]),
+    ];
+    const csv = filas.map((f) => f.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(';')).join('\n');
+    const url = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `lista-buena-fe-${session.nombre.replace(/\s+/g, '-').toLowerCase()}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  return (
+    <div className="container mx-auto px-4 py-6 max-w-5xl">
+      <div className="flex flex-wrap items-center gap-3 mb-5">
+        <div>
+          <p className="text-sm text-gray-500">Lista de buena fe</p>
+          <h1 className="text-2xl font-bold">{session.nombre}</h1>
+        </div>
+        <div className="ml-auto flex gap-2">
+          <button
+            onClick={exportar}
+            disabled={jugadores.length === 0}
+            className="flex items-center gap-1.5 px-3 py-2 text-sm rounded-lg border bg-white disabled:opacity-50"
+          >
+            <Download size={16} /> Excel
+          </button>
+          <button onClick={onSalir} className="flex items-center gap-1.5 px-3 py-2 text-sm rounded-lg border bg-white">
+            <LogOut size={16} /> Salir
+          </button>
+        </div>
+      </div>
+
+      <div className="flex flex-wrap gap-2 mb-3">
+        {ESTADOS.map((e) => (
+          <button
+            key={e.key}
+            onClick={() => setFiltro(e.key)}
+            className={cn(
+              'px-3 py-1.5 rounded-full text-sm font-medium border',
+              filtro === e.key ? 'bg-primary-600 text-white border-primary-600' : 'bg-white text-gray-700 border-gray-300'
+            )}
+          >
+            {e.label} ({conteo[e.key]})
+          </button>
+        ))}
+      </div>
+
+      <div className="relative mb-4">
+        <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+        <input
+          className={inputCls + ' pl-9'}
+          placeholder="Buscar por nombre o DNI"
+          value={busqueda}
+          onChange={(e) => setBusqueda(e.target.value)}
+        />
+      </div>
+
+      {error && <div className="mb-4 p-3 rounded-lg bg-red-50 text-red-700 text-sm">{error}</div>}
+
+      {cargando ? (
+        <p className="text-gray-500 text-sm">Cargando…</p>
+      ) : visibles.length === 0 ? (
+        <p className="text-gray-500 text-sm bg-white rounded-xl p-6 text-center">
+          {jugadores.length === 0
+            ? 'Todavía no hay inscriptos. Compartí con los padres el link de la página “Lista de buena fe”.'
+            : 'No hay jugadores en esta vista.'}
+        </p>
+      ) : (
+        <div className="space-y-3">
+          {visibles.map((j) => (
+            <div key={j.id} className="bg-white rounded-xl border border-gray-100 shadow-sm p-4">
+              <div className="flex flex-wrap items-start gap-2">
+                <div className="min-w-0">
+                  <p className="font-semibold">
+                    {j.apellido}, {j.nombre}
+                  </p>
+                  <p className="text-sm text-gray-500">
+                    DNI {j.dni} · {formatoFecha(j.fecha_nacimiento)} · Categoría {j.fecha_nacimiento.slice(0, 4)}
+                  </p>
+                  <p className="text-sm text-gray-500 flex items-center gap-1">
+                    <Phone size={13} /> {j.tutor_nombre} ·{' '}
+                    <a
+                      className="text-primary-700 hover:underline"
+                      href={`https://wa.me/${j.tutor_telefono.replace(/\D/g, '')}`}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      {j.tutor_telefono}
+                    </a>
+                  </p>
+                </div>
+                <span className={cn('ml-auto px-2 py-0.5 rounded-full text-xs font-medium capitalize', badge[j.estado])}>
+                  {j.estado}
+                </span>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 mt-3">
+                <Toggle label="Carnet" valor={j.carnet} disabled={ocupado === j.id} onChange={() => cambiar(j, { carnet: !j.carnet })} />
+                <Toggle
+                  label="Cuota al día"
+                  valor={j.cuota_al_dia}
+                  disabled={ocupado === j.id}
+                  onChange={() => cambiar(j, { cuota: !j.cuota_al_dia })}
+                />
+                <Toggle
+                  label="Seguro pago"
+                  valor={j.seguro_pago}
+                  disabled={ocupado === j.id}
+                  onChange={() => cambiar(j, { seguro: !j.seguro_pago })}
+                />
+                <div className="ml-auto flex gap-2">
+                  {j.estado !== 'aprobado' && (
+                    <button
+                      disabled={ocupado === j.id}
+                      onClick={() => cambiar(j, { estado: 'aprobado' })}
+                      className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-green-600 text-white text-sm disabled:opacity-50"
+                    >
+                      <Check size={15} /> Aprobar
+                    </button>
+                  )}
+                  {j.estado !== 'rechazado' && (
+                    <button
+                      disabled={ocupado === j.id}
+                      onClick={() => cambiar(j, { estado: 'rechazado' })}
+                      className="flex items-center gap-1 px-3 py-1.5 rounded-lg border border-red-300 text-red-700 text-sm disabled:opacity-50"
+                    >
+                      <X size={15} /> Rechazar
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+};
+
+const EscuelaPage: React.FC = () => {
+  const [session, setSession] = useState<EscuelaSession | null>(getEscuelaSession());
+
+  const salir = async () => {
+    await escuelaLogout();
+    setSession(null);
+  };
+
+  return session ? <PanelEscuela session={session} onSalir={salir} /> : <LoginEscuela onLogin={setSession} />;
+};
+
+export default EscuelaPage;

@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { jwtDecode } from 'jwt-decode';
 import { supabase } from '../lib/supabase';
+import { adminLoginRpc, ADMIN_TOKEN_KEY } from '../services/escuelasService';
 
 interface User {
   id: string;
@@ -65,6 +66,13 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     // Compara la contraseña (sin hash por ahora)
     if (data.password !== password) return false;
 
+    // Token seguro para las funciones de escuelas (se valida en la base)
+    try {
+      await adminLoginRpc(email, password);
+    } catch {
+      /* si falla, el resto del panel sigue funcionando */
+    }
+
     // Guarda el usuario autenticado
     const token = JSON.stringify({ id: data.id, username: data.nombre, email: data.email });
     localStorage.setItem('auth_token', token);
@@ -75,6 +83,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   
   const logout = () => {
     localStorage.removeItem('auth_token');
+    localStorage.removeItem(ADMIN_TOKEN_KEY);
     setUser(null);
     setIsAuthenticated(false);
   };
