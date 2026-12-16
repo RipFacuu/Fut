@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Check, X, LogOut, Download, Search, Phone, School, User, Trash2, CreditCard } from 'lucide-react';
+import { Check, X, LogOut, Download, Search, Phone, School, User, Trash2, CreditCard, Printer, Loader2 } from 'lucide-react';
 import {
   EscuelaSession,
   EscuelasError,
@@ -15,7 +15,7 @@ import {
 } from '../services/escuelasService';
 import { cn } from '../utils/cn';
 import CarnetModal from '../components/CarnetModal';
-import { DatosCarnet } from '../utils/carnet';
+import { DatosCarnet, descargarCarnetsPdf, generarFrenteCarnet } from '../utils/carnet';
 
 const inputCls =
   'w-full border border-gray-300 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500';
@@ -126,6 +126,36 @@ const PanelEscuela: React.FC<{ session: EscuelaSession; onSalir: () => void }> =
   const [fotos, setFotos] = useState<Record<string, string>>({});
   const [fotoGrande, setFotoGrande] = useState<string | null>(null);
   const [carnet, setCarnet] = useState<DatosCarnet | null>(null);
+  const [imprimiendo, setImprimiendo] = useState<string | null>(null);
+
+  const imprimirAprobados = async () => {
+    const aprobados = jugadores.filter((j) => j.estado === 'aprobado');
+    if (aprobados.length === 0) return;
+    setError('');
+    try {
+      const carnets: { frente: string; etiqueta: string }[] = [];
+      for (const [i, j] of aprobados.entries()) {
+        setImprimiendo(`Armando ${i + 1} de ${aprobados.length}…`);
+        carnets.push({
+          frente: await generarFrenteCarnet({
+            escuela: session.nombre,
+            apellido: j.apellido,
+            nombre: j.nombre,
+            fechaNacimiento: j.fecha_nacimiento,
+            dni: j.dni,
+            foto: fotos[String(j.id)] ?? null,
+          }),
+          etiqueta: `${j.apellido}, ${j.nombre}`,
+        });
+      }
+      setImprimiendo('Generando PDF…');
+      await descargarCarnetsPdf(carnets, `carnets-${session.nombre.replace(/\s+/g, '-').toLowerCase()}`);
+    } catch {
+      setError('No se pudo armar el PDF. Probá de nuevo.');
+    } finally {
+      setImprimiendo(null);
+    }
+  };
 
   const manejarError = (e: unknown) => {
     if (e instanceof EscuelasError && (e.code === 'SESION_INVALIDA' || e.code === 'ESCUELA_INACTIVA')) {
@@ -243,7 +273,15 @@ const PanelEscuela: React.FC<{ session: EscuelaSession; onSalir: () => void }> =
           <p className="text-sm text-gray-500">Lista de buena fe</p>
           <h1 className="text-2xl font-bold">{session.nombre}</h1>
         </div>
-        <div className="ml-auto flex gap-2">
+        <div className="ml-auto flex flex-wrap gap-2">
+          <button
+            onClick={imprimirAprobados}
+            disabled={!!imprimiendo || !jugadores.some((j) => j.estado === 'aprobado')}
+            className="flex items-center gap-1.5 px-3 py-2 text-sm rounded-lg bg-green-600 text-white disabled:opacity-50"
+          >
+            {imprimiendo ? <Loader2 size={16} className="animate-spin" /> : <Printer size={16} />}
+            {imprimiendo ?? 'Imprimir carnets aprobados'}
+          </button>
           <button
             onClick={exportar}
             disabled={jugadores.length === 0}
