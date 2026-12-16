@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { CheckCircle2, ClipboardList, Camera, ScanLine, Loader2, CreditCard } from 'lucide-react';
 import { leerDni, comprimirFoto } from '../utils/dni';
@@ -32,6 +32,7 @@ const InscripcionPage: React.FC = () => {
   const [dniMsg, setDniMsg] = useState<{ ok: boolean; texto: string } | null>(null);
   const [foto, setFoto] = useState<File | null>(null);
   const [fotoPreview, setFotoPreview] = useState<string | null>(null);
+  const escuelaRef = useRef<HTMLSelectElement>(null);
 
   const escanear = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const archivo = e.target.files?.[0];
@@ -74,13 +75,34 @@ const InscripcionPage: React.FC = () => {
   }, []);
 
   const set = (campo: keyof typeof vacio) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
-    setForm({ ...form, [campo]: e.target.value });
+    setForm((f) => ({ ...f, [campo]: e.target.value }));
 
   const anio = form.fechaNacimiento ? form.fechaNacimiento.slice(0, 4) : '';
 
   const enviar = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+    // Validamos todo antes de subir nada (algunos celulares no respetan "required")
+    const faltante = !form.escuelaId || !escuelas.some((x) => x.id === Number(form.escuelaId))
+      ? 'Elegí la escuela del jugador.'
+      : !form.nombre.trim() || !form.apellido.trim()
+        ? 'Completá el nombre y apellido del jugador.'
+        : !/^\d{7,9}$/.test(form.dni.replace(/\D/g, ''))
+          ? 'Revisá el DNI del jugador (7 u 8 números).'
+          : !form.fechaNacimiento
+            ? 'Completá la fecha de nacimiento.'
+            : !foto
+              ? 'Falta la foto del jugador.'
+              : !form.tutorNombre.trim() || !form.tutorTelefono.trim()
+                ? 'Completá los datos del padre, madre o tutor.'
+                : !acepta
+                  ? 'Tenés que aceptar la autorización para continuar.'
+                  : '';
+    if (faltante) {
+      setError(faltante);
+      if (!form.escuelaId) escuelaRef.current?.focus();
+      return;
+    }
     setEnviando(true);
     try {
       if (!foto) throw new Error('Falta la foto del jugador.');
@@ -149,7 +171,13 @@ const InscripcionPage: React.FC = () => {
       <form onSubmit={enviar} className="bg-white rounded-2xl shadow-sm border border-gray-100 p-5 md:p-6 space-y-5">
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-1">Escuela *</label>
-          <select className={inputCls} value={form.escuelaId} onChange={set('escuelaId')} required>
+          <select
+            ref={escuelaRef}
+            className={`${inputCls} ${error && !form.escuelaId ? 'border-red-400 ring-2 ring-red-200' : ''}`}
+            value={form.escuelaId}
+            onChange={set('escuelaId')}
+            required
+          >
             <option value="">Elegí la escuela</option>
             {escuelas.map((e) => (
               <option key={e.id} value={e.id}>
@@ -257,7 +285,7 @@ const InscripcionPage: React.FC = () => {
         {error && <div className="p-3 rounded-lg bg-red-50 text-red-700 text-sm">{error}</div>}
 
         <button
-          disabled={enviando || !acepta || !foto}
+          disabled={enviando}
           className="w-full bg-primary-600 hover:bg-primary-700 text-white font-semibold py-3 rounded-xl disabled:opacity-50"
         >
           {enviando ? 'Enviando…' : 'Enviar inscripción'}
