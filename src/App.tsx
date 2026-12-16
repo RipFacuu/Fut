@@ -2,7 +2,6 @@ import React, { useEffect, useState } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider } from './contexts/AuthContext';
 import { LeagueProvider } from './contexts/LeagueContext';
-import { UserAuthProvider } from './contexts/UserAuthContext';
 import Layout from './components/Layout';
 import HomePage from './pages/HomePage';
 import LeaguePage from './pages/LeaguePage';
@@ -21,8 +20,6 @@ import ZonesPage from './pages/admin/ZonesPage';
 import NotFoundPage from './pages/NotFoundPage';
 import FlyersPage from './pages/admin/FlyersPage';
 import LeaguesPage from './pages/admin/LeaguesPage';
-import UserAuthPage from './pages/UserAuthPage';
-import ProdePage from './pages/ProdePage';
 import { clearAllCache } from './hooks/useDataLoader';
 import { testSupabaseQueries } from './utils/debugSupabase';
 
@@ -46,7 +43,6 @@ const App: React.FC = () => {
   return (
     <AuthProvider>
       <LeagueProvider>
-        <UserAuthProvider>
           <Router future={{ v7_relativeSplatPath: true }}>
             <Routes>
               <Route path="/" element={<Layout />}>
@@ -76,11 +72,8 @@ const App: React.FC = () => {
               </Route>
               
               {/* Rutas de usuario (fuera del Layout para evitar el header admin) */}
-              <Route path="/user/auth" element={<UserAuthPage />} />
-              <Route path="/prode" element={<ProdePage />} />
             </Routes>
           </Router>
-        </UserAuthProvider>
       </LeagueProvider>
     </AuthProvider>
   );

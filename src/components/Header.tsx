@@ -2,15 +2,12 @@ import React, { useState } from 'react';
 import { Link, NavLink, useNavigate, useLocation } from 'react-router-dom';
 import { Trophy, Menu, X, User, LogOut, Sparkles } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
-import { useUserAuth } from '../contexts/UserAuthContext';
 import { cn } from '../utils/cn';
 import { useLeague } from '../contexts/LeagueContext';
-import { UserNav } from './user/UserNav';
 import { getLeaguePathId } from '../utils/leagueSlug';
 
 const Header: React.FC = () => {
   const { isAuthenticated, logout } = useAuth();
-  const { isAuthenticated: isUserAuthenticated } = useUserAuth();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const navigate = useNavigate();
   const location = useLocation();
@@ -122,25 +119,6 @@ const Header: React.FC = () => {
               )}
             </NavLink>
             
-            <NavLink 
-              to="/prode" 
-              className={({ isActive }) => cn(
-                "px-4 py-2 rounded-xl text-sm font-semibold transition-all duration-300 relative overflow-hidden group",
-                isActive 
-                  ? "bg-white/20 text-white shadow-lg backdrop-blur-sm" 
-                  : "text-white/90 hover:text-white hover:bg-white/10 hover:scale-105"
-              )}
-            >
-              {({ isActive }) => (
-                <>
-                  <span className="relative z-10">🏆 Prode</span>
-                  {isActive && (
-                    <div className="absolute inset-0 bg-gradient-to-r from-white/20 to-transparent"></div>
-                  )}
-                </>
-              )}
-            </NavLink>
-            
             {isAuthenticated ? (
               <div className="flex items-center space-x-2 ml-4">
                 <Link
@@ -160,11 +138,6 @@ const Header: React.FC = () => {
               </div>
             ) : (
               <div className="flex items-center space-x-2 ml-4">
-                {/* Navegación de usuarios */}
-                <UserNav />
-                
-                {/* Separador visual */}
-                <div className="w-px h-6 bg-white/30"></div>
                 
                 {/* Acceso admin */}
                 <Link
@@ -232,16 +205,6 @@ const Header: React.FC = () => {
             >
               Lista de buena fe
             </NavLink>
-            <NavLink
-              to="/prode"
-              className={({ isActive }) => cn(
-                "px-4 py-3 rounded-xl text-sm font-semibold transition-all duration-300",
-                isActive ? "bg-white/20 text-white shadow-lg" : "text-white/90 hover:bg-white/10 hover:text-white"
-              )}
-              onClick={toggleMenu}
-            >
-              🏆 Prode
-            </NavLink>
             
             {isAuthenticated ? (
               <div className="flex flex-col space-y-2 pt-2 border-t border-white/20">
@@ -266,13 +229,6 @@ const Header: React.FC = () => {
               </div>
             ) : (
               <div className="flex flex-col space-y-2 pt-2 border-t border-white/20">
-                {/* Navegación de usuarios en móvil */}
-                <div className="px-4 py-3">
-                  <UserNav />
-                </div>
-                
-                {/* Separador visual */}
-                <div className="w-full h-px bg-white/20"></div>
                 
                 {/* Acceso admin */}
                 <Link
