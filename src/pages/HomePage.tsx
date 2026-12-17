@@ -37,10 +37,7 @@ const HomePage: React.FC = () => {
             className="anim-pop hidden lg:block order-2 w-72 h-72 xl:w-80 xl:h-80 rounded-full ring-8 ring-white/10 shadow-2xl object-cover"
           />
           <div className="max-w-2xl">
-            <span className="anim-fade-up inline-block text-[11px] sm:text-xs font-bold tracking-[0.18em] uppercase text-green-400 bg-green-400/10 px-3 py-1.5 rounded-full">
-              Temporada {new Date().getFullYear()}
-            </span>
-            <h1 style={{ animationDelay: '.08s' }} className="anim-fade-up font-display font-extrabold uppercase text-white text-[44px] leading-[0.95] sm:text-7xl mt-4 mb-4 tracking-tight">
+            <h1 style={{ animationDelay: '.08s' }} className="anim-fade-up font-display font-extrabold uppercase text-white text-[44px] leading-[0.95] sm:text-7xl mb-4 tracking-tight">
               Toda la liga,
               <br />
               en un solo lugar

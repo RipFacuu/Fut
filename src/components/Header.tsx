@@ -134,12 +134,6 @@ const Header: React.FC = () => {
               </NavLink>
             ))}
             <NavLink
-              to="/inscripcion"
-              className="mt-2 px-4 py-3 rounded-xl text-base font-bold bg-green-500 text-green-950 text-center"
-            >
-              Inscribir jugador
-            </NavLink>
-            <NavLink
               to="/escuela"
               className="mt-2 px-4 py-3 rounded-xl text-base font-bold border border-white/30 text-white text-center"
             >
