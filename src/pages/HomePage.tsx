@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { ChevronRight, ClipboardList, Trophy, UserPlus } from 'lucide-react';
+import { ChevronRight, School, Trophy, UserPlus } from 'lucide-react';
 import { useLeague } from '../contexts/LeagueContext';
 import FlyerCarousel from '../components/FlyerCarousel';
 import { getLeagueDefaultLogo } from '../utils/leagueUtils';
@@ -93,30 +93,21 @@ const HomePage: React.FC = () => {
         <FlyerCarousel />
       </section>
 
-      {/* Accesos */}
+      {/* Acceso para los profes de cada escuela */}
       <section className="container mx-auto px-4 mt-10">
-        <h2 className="text-xs font-bold uppercase tracking-[0.15em] text-slate-500 mb-3 font-sans">Para las escuelas y familias</h2>
-        <div className="grid gap-3 sm:grid-cols-2">
-          {[
-            { to: '/inscripcion', icon: UserPlus, title: 'Lista de buena fe', text: 'Inscribí a tu hijo o hija en su escuela con una foto del DNI.' },
-            { to: '/escuela', icon: ClipboardList, title: 'Acceso escuelas', text: 'Aprobá inscripciones, controlá cuotas y descargá los carnets.' },
-          ]
-            .filter(Boolean)
-            .map((item) => {
-              const { to, icon: Icon, title, text } = item as { to: string; icon: typeof Trophy; title: string; text: string };
-              return (
-                <Link key={title} to={to} className="flex gap-4 bg-white rounded-2xl p-4 border border-slate-200/70 hover:border-navy-200 transition-colors">
-                  <div className="w-11 h-11 rounded-xl bg-navy-900 text-green-400 flex items-center justify-center flex-shrink-0">
-                    <Icon size={20} />
-                  </div>
-                  <div>
-                    <p className="font-bold text-slate-900">{title}</p>
-                    <p className="text-sm text-slate-500 mt-0.5 leading-snug">{text}</p>
-                  </div>
-                </Link>
-              );
-            })}
-        </div>
+        <Link
+          to="/escuela"
+          className="flex items-center gap-4 bg-white rounded-2xl p-4 border border-slate-200/70 hover:border-navy-200 transition-colors sm:max-w-md"
+        >
+          <div className="w-11 h-11 rounded-xl bg-navy-900 text-green-400 flex items-center justify-center flex-shrink-0">
+            <School size={20} />
+          </div>
+          <div className="flex-1">
+            <p className="font-bold text-slate-900">¿Sos profe de una escuela?</p>
+            <p className="text-sm text-slate-500 mt-0.5 leading-snug">Ingresá con tu usuario para ver y gestionar los jugadores de tu escuela.</p>
+          </div>
+          <ChevronRight className="text-slate-300" size={20} />
+        </Link>
       </section>
     </div>
   );

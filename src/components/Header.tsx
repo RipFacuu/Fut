@@ -78,7 +78,7 @@ const Header: React.FC = () => {
                 )
               }
             >
-              Lista de buena fe
+              Inscribir jugador
             </NavLink>
             {isAuthenticated ? (
               <>
@@ -122,7 +122,7 @@ const Header: React.FC = () => {
               to="/inscripcion"
               className="mt-2 px-4 py-3 rounded-xl text-base font-bold bg-green-500 text-green-950 text-center"
             >
-              Lista de buena fe
+              Inscribir jugador
             </NavLink>
             <div className="flex gap-2 mt-3 pt-3 border-t border-white/10">
               <Link to="/escuela" className="flex-1 text-center px-4 py-2.5 rounded-xl text-sm font-semibold text-navy-100 bg-white/5">

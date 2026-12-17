@@ -338,7 +338,7 @@ const PanelEscuela: React.FC<{ session: EscuelaSession; onSalir: () => void }> =
       ) : visibles.length === 0 ? (
         <p className="text-gray-500 text-sm bg-white rounded-xl p-6 text-center">
           {jugadores.length === 0
-            ? 'Todavía no hay inscriptos. Compartí con los padres el link de la página “Lista de buena fe”.'
+            ? 'Todavía no hay inscriptos. Compartí con los padres el link tuligalp.com/inscripcion (botón “Inscribir jugador”).'
             : 'No hay jugadores en esta vista.'}
         </p>
       ) : (

@@ -151,7 +151,7 @@ const InscripcionPage: React.FC = () => {
         <div className="pointer-events-none absolute -right-16 -bottom-16 w-56 h-56 rounded-full border-[3px] border-white/[0.06]" />
         <span className="text-[11px] font-bold tracking-[0.18em] uppercase text-green-400">Inscripción de jugadores</span>
         <h1 className="font-display text-4xl sm:text-5xl font-extrabold uppercase text-white leading-none mt-2 tracking-wide">
-          Lista de buena fe
+          Inscribir jugador
         </h1>
         <p className="text-navy-200 mt-3 text-[15px] leading-relaxed max-w-md">
           Inscribí a tu hijo o hija en su escuela. La escuela revisa la inscripción y la aprueba cuando estén al día los pagos.
