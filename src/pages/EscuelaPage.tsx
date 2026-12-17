@@ -61,7 +61,7 @@ const LoginEscuela: React.FC<{ onLogin: (s: EscuelaSession) => void }> = ({ onLo
 
   return (
     <div className="container mx-auto px-4 py-10 sm:py-16 max-w-sm min-h-[65vh]">
-      <form onSubmit={enviar} className="bg-white rounded-2xl p-6 space-y-4 shadow-[0_1px_2px_rgba(15,23,42,.06),0_12px_32px_rgba(15,23,42,.08)]">
+      <form onSubmit={enviar} className="anim-fade-up bg-white rounded-2xl p-6 space-y-4 shadow-[0_1px_2px_rgba(15,23,42,.06),0_12px_32px_rgba(15,23,42,.08)]">
         <div className="text-center mb-2">
           <div className="mx-auto w-14 h-14 rounded-2xl bg-navy-900 text-green-400 flex items-center justify-center mb-3">
             <School size={28} />
@@ -311,7 +311,7 @@ const PanelEscuela: React.FC<{ session: EscuelaSession; onSalir: () => void }> =
       ) : (
         <div className="space-y-3">
           {visibles.map((j) => (
-            <div key={j.id} className="bg-white rounded-xl border border-gray-100 shadow-sm p-4">
+            <div key={j.id} data-reveal className="bg-white rounded-xl border border-gray-100 shadow-sm p-4">
               <div className="flex flex-wrap items-start gap-3">
                 <button
                   type="button"

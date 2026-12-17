@@ -368,3 +368,48 @@
     overflow: visible;
   }
 }
+
+/* ===== Animaciones sutiles ===== */
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes popIn {
+  from { opacity: 0; transform: scale(.92); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes slideDown {
+  from { opacity: 0; transform: translateY(-8px); }
+  to { opacity: 1; transform: none; }
+}
+.anim-fade-up { animation: fadeUp .65s cubic-bezier(.2, .7, .2, 1) both; }
+.anim-fade-in { animation: fadeIn .45s ease both; }
+.anim-pop { animation: popIn .7s cubic-bezier(.2, .7, .2, 1) both; }
+.anim-slide-down { animation: slideDown .25s ease-out both; }
+
+/* Aparecer al hacer scroll (solo si el script está activo) */
+.reveal-on [data-reveal] {
+  opacity: 0;
+  transform: translateY(18px);
+  transition: opacity .6s ease, transform .6s cubic-bezier(.2, .7, .2, 1);
+}
+.reveal-on [data-reveal].is-visible {
+  opacity: 1;
+  transform: none;
+}
+
+/* Tarjetas que se elevan apenas al pasar el mouse (solo en computadora) */
+@media (hover: hover) {
+  .lift { transition: transform .2s ease, box-shadow .2s ease; }
+  .lift:hover { transform: translateY(-2px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .anim-fade-up, .anim-fade-in, .anim-pop, .anim-slide-down { animation: none !important; }
+  .reveal-on [data-reveal] { opacity: 1 !important; transform: none !important; transition: none !important; }
+  .lift:hover { transform: none; }
+}

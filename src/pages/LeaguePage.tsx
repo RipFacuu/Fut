@@ -195,7 +195,7 @@ const LeaguePage: React.FC = () => {
           <ArrowLeft size={16} /> Volver
         </button>
       )}
-      <div className="flex items-center gap-3 mt-2">
+      <div className="flex items-center gap-3 mt-2 anim-fade-up">
         <LogoLiga size="w-11 h-11 sm:w-12 sm:h-12" />
         <div className="min-w-0">
           <h1 className="font-display text-[28px] sm:text-4xl font-extrabold uppercase text-white leading-none tracking-wide">{titulo}</h1>
@@ -218,20 +218,21 @@ const LeaguePage: React.FC = () => {
       <div className="max-w-3xl mx-auto min-h-[65vh]">
         <div className="-mt-4 sm:mt-0 bg-gradient-to-br from-navy-900 to-navy-800 text-white sm:rounded-2xl px-5 pt-8 pb-16 text-center relative overflow-hidden">
           <div className="pointer-events-none absolute -right-20 -bottom-20 w-64 h-64 rounded-full border-[3px] border-white/[0.06]" />
-          <div className="flex justify-center">
+          <div className="flex justify-center anim-pop">
             <LogoLiga size="w-24 h-24" />
           </div>
-          <h1 className="font-display text-4xl sm:text-5xl font-extrabold uppercase text-white leading-none mt-4 tracking-wide">
+          <h1 style={{ animationDelay: '.1s' }} className="anim-fade-up font-display text-4xl sm:text-5xl font-extrabold uppercase text-white leading-none mt-4 tracking-wide">
             {league.name}
           </h1>
-          <p className="text-navy-300 mt-2">¿Qué querés ver?</p>
+          <p style={{ animationDelay: '.18s' }} className="anim-fade-up text-navy-300 mt-2">¿Qué querés ver?</p>
         </div>
         <div className="px-4 sm:px-6 -mt-10 relative grid gap-3 sm:grid-cols-2">
-          {opciones.map(({ key, icon: Icon, titulo, texto }) => (
+          {opciones.map(({ key, icon: Icon, titulo, texto }, i) => (
             <button
               key={key}
               onClick={() => setViewMode(key)}
-              className="group flex items-center gap-4 bg-white rounded-2xl p-4 text-left shadow-[0_1px_2px_rgba(15,23,42,.06),0_8px_24px_rgba(15,23,42,.08)] hover:shadow-[0_1px_2px_rgba(15,23,42,.08),0_12px_32px_rgba(15,23,42,.14)] active:scale-[0.99] transition"
+              style={{ animationDelay: `${0.25 + i * 0.08}s` }}
+              className="anim-fade-up lift group flex items-center gap-4 bg-white rounded-2xl p-4 text-left shadow-[0_1px_2px_rgba(15,23,42,.06),0_8px_24px_rgba(15,23,42,.08)] hover:shadow-[0_1px_2px_rgba(15,23,42,.08),0_12px_32px_rgba(15,23,42,.14)] active:scale-[0.99] transition"
             >
               <div className={cn('w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0', key === 'standings' ? 'bg-green-500 text-green-950' : 'bg-navy-900 text-white')}>
                 <Icon size={22} />
@@ -271,7 +272,7 @@ const LeaguePage: React.FC = () => {
                   .filter(f => f.matchDate === dateKey)
                   .sort((a, b) => extractFirstZoneNumber(a.texto_central || '') - extractFirstZoneNumber(b.texto_central || ''));
                 return (
-                  <section key={dateKey}>
+                  <section key={dateKey} data-reveal>
                     <div className="flex items-baseline justify-between px-1 mb-3">
                       <h2 className="font-display text-2xl font-extrabold uppercase text-navy-900 tracking-wide">
                         {fixturesForDate[0]?.date || 'Fecha'}
@@ -388,6 +389,7 @@ const LeaguePage: React.FC = () => {
       <div className="px-3 sm:px-0 mt-3 sm:mt-2">
         {selectedCategoryId && selectedZoneId ? (
           <PublicStandingsTable
+            key={`${selectedZoneId}-${selectedCategoryId}`}
             leagueId={league.id}
             zoneId={selectedZoneId}
             categoryId={selectedCategoryId}

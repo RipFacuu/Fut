@@ -181,7 +181,7 @@ const PublicStandingsTable: React.FC<PublicStandingsTableProps> = ({ leagueId, z
     (standing.equipo_nombre && standing.equipo_nombre.trim() !== '' ? standing.equipo_nombre : standing.teamId);
 
   return (
-    <div className="bg-white rounded-2xl overflow-hidden shadow-[0_1px_2px_rgba(15,23,42,.06),0_8px_24px_rgba(15,23,42,.06)]">
+    <div className="anim-fade-in bg-white rounded-2xl overflow-hidden shadow-[0_1px_2px_rgba(15,23,42,.06),0_8px_24px_rgba(15,23,42,.06)]">
       <div className="flex items-center justify-between gap-3 px-4 sm:px-5 py-3.5 border-b border-slate-100">
         <h3 className="font-sans text-base sm:text-lg font-bold text-slate-900 tracking-normal">
           {title ? `Categoría ${title.trim()}` : 'Tabla de posiciones'}
@@ -217,7 +217,11 @@ const PublicStandingsTable: React.FC<PublicStandingsTableProps> = ({ leagueId, z
             {uniqueStandings.map((standing, index) => {
               const podio = index < 3;
               return (
-                <tr key={standing.id} className="border-t border-slate-100 hover:bg-slate-50/70 transition-colors">
+                <tr
+                  key={standing.id}
+                  style={{ animationDelay: `${Math.min(index, 14) * 0.035}s` }}
+                  className="anim-fade-up border-t border-slate-100 hover:bg-slate-50/70 transition-colors"
+                >
                   <td className="pl-4 sm:pl-5 pr-2 py-3">
                     <span
                       className={

@@ -33,24 +33,25 @@ const HomePage: React.FC = () => {
           <img
             src="/liga_participando.jpeg"
             alt=""
-            className="hidden lg:block order-2 w-72 h-72 xl:w-80 xl:h-80 rounded-full ring-8 ring-white/10 shadow-2xl object-cover"
+            style={{ animationDelay: '.15s' }}
+            className="anim-pop hidden lg:block order-2 w-72 h-72 xl:w-80 xl:h-80 rounded-full ring-8 ring-white/10 shadow-2xl object-cover"
           />
           <div className="max-w-2xl">
-            <span className="inline-block text-[11px] sm:text-xs font-bold tracking-[0.18em] uppercase text-green-400 bg-green-400/10 px-3 py-1.5 rounded-full">
+            <span className="anim-fade-up inline-block text-[11px] sm:text-xs font-bold tracking-[0.18em] uppercase text-green-400 bg-green-400/10 px-3 py-1.5 rounded-full">
               Temporada {new Date().getFullYear()}
             </span>
-            <h1 className="font-display font-extrabold uppercase text-white text-[44px] leading-[0.95] sm:text-7xl mt-4 mb-4 tracking-tight">
+            <h1 style={{ animationDelay: '.08s' }} className="anim-fade-up font-display font-extrabold uppercase text-white text-[44px] leading-[0.95] sm:text-7xl mt-4 mb-4 tracking-tight">
               Toda la liga,
               <br />
               en un solo lugar
             </h1>
-            <p className="text-navy-200 text-base sm:text-lg max-w-lg">
+            <p style={{ animationDelay: '.16s' }} className="anim-fade-up text-navy-200 text-base sm:text-lg max-w-lg">
               Posiciones actualizadas, fixture e inscripción de jugadores de las escuelas de fútbol infantil.
             </p>
-            <div className="flex flex-col sm:flex-row gap-3 mt-7 sm:max-w-xs">
+            <div style={{ animationDelay: '.24s' }} className="anim-fade-up flex flex-col sm:flex-row gap-3 mt-7 sm:max-w-xs">
               <Link
                 to="/inscripcion"
-                className="flex-1 inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl bg-green-500 hover:bg-green-400 text-green-950 font-bold transition-colors"
+                className="flex-1 inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl bg-green-500 hover:bg-green-400 active:scale-[0.98] text-green-950 font-bold transition"
               >
                 <UserPlus size={18} /> Inscribir jugador
               </Link>
@@ -62,13 +63,14 @@ const HomePage: React.FC = () => {
       {/* Torneos */}
       <section className="container mx-auto px-4 -mt-14 sm:-mt-20 relative">
         <div className="grid gap-3 sm:gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {ordered.map((league) => {
+          {ordered.map((league, i) => {
             const logo = (league as { logo?: string }).logo || getLeagueDefaultLogo(league.id, league.name);
             return (
               <Link
                 key={league.id}
                 to={`/league/${getLeaguePathId(league)}`}
-                className="group flex items-center gap-4 bg-white rounded-2xl p-3.5 sm:p-4 shadow-[0_1px_2px_rgba(15,23,42,.06),0_8px_24px_rgba(15,23,42,.06)] hover:shadow-[0_1px_2px_rgba(15,23,42,.08),0_12px_32px_rgba(15,23,42,.12)] transition-shadow"
+                style={{ animationDelay: `${0.3 + i * 0.07}s` }}
+                className="anim-fade-up lift group flex items-center gap-4 bg-white rounded-2xl p-3.5 sm:p-4 shadow-[0_1px_2px_rgba(15,23,42,.06),0_8px_24px_rgba(15,23,42,.06)] hover:shadow-[0_1px_2px_rgba(15,23,42,.08),0_12px_32px_rgba(15,23,42,.12)] transition-shadow"
               >
                 <div className="w-14 h-14 rounded-full border border-slate-200 overflow-hidden flex-shrink-0 bg-amber-50 flex items-center justify-center">
                   {logo ? (

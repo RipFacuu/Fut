@@ -11,7 +11,7 @@ const inputCls =
   'w-full bg-white border border-slate-300 rounded-xl px-3.5 py-3 text-[15px] text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-navy-500 focus:ring-2 focus:ring-navy-100';
 
 const Paso: React.FC<{ n: number; titulo: string; children: React.ReactNode }> = ({ n, titulo, children }) => (
-  <section className="bg-white rounded-2xl p-4 sm:p-6 shadow-[0_1px_2px_rgba(15,23,42,.06),0_8px_24px_rgba(15,23,42,.05)]">
+  <section data-reveal className="bg-white rounded-2xl p-4 sm:p-6 shadow-[0_1px_2px_rgba(15,23,42,.06),0_8px_24px_rgba(15,23,42,.05)]">
     <h2 className="flex items-center gap-3 font-sans text-base sm:text-lg font-bold text-slate-900 tracking-normal mb-4">
       <span className="w-7 h-7 rounded-full bg-navy-900 text-white text-sm font-bold flex items-center justify-center">{n}</span>
       {titulo}
@@ -167,18 +167,18 @@ const InscripcionPage: React.FC = () => {
     <div className="max-w-2xl mx-auto">
       <div className="-mt-4 sm:mt-0 bg-navy-900 text-white sm:rounded-2xl px-5 sm:px-7 pt-6 pb-16 relative overflow-hidden">
         <div className="pointer-events-none absolute -right-16 -bottom-16 w-56 h-56 rounded-full border-[3px] border-white/[0.06]" />
-        <span className="text-[11px] font-bold tracking-[0.18em] uppercase text-green-400">Inscripción de jugadores</span>
-        <h1 className="font-display text-4xl sm:text-5xl font-extrabold uppercase text-white leading-none mt-2 tracking-wide">
+        <span className="anim-fade-up block text-[11px] font-bold tracking-[0.18em] uppercase text-green-400">Inscripción de jugadores</span>
+        <h1 style={{ animationDelay: '.08s' }} className="anim-fade-up font-display text-4xl sm:text-5xl font-extrabold uppercase text-white leading-none mt-2 tracking-wide">
           Inscribir jugador
         </h1>
-        <p className="text-navy-200 mt-3 text-[15px] leading-relaxed max-w-md">
+        <p style={{ animationDelay: '.16s' }} className="anim-fade-up text-navy-200 mt-3 text-[15px] leading-relaxed max-w-md">
           Inscribí a tu hijo o hija en su escuela. La escuela revisa la inscripción y la aprueba cuando estén al día los pagos.
         </p>
       </div>
       <div className="px-3 sm:px-0 -mt-10 relative">
 
       {listo && (
-        <div className="mb-4 p-4 rounded-2xl bg-green-50 border border-green-200 text-green-800 flex gap-3 shadow-sm">
+        <div className="anim-pop mb-4 p-4 rounded-2xl bg-green-50 border border-green-200 text-green-800 flex gap-3 shadow-sm">
           <CheckCircle2 className="shrink-0 mt-0.5" />
           <div>
             <p className="font-semibold">¡Inscripción enviada!</p>
@@ -403,7 +403,7 @@ const InscripcionPage: React.FC = () => {
           </div>
         </Paso>
 
-        {error && <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm font-medium">{error}</div>}
+        {error && <div className="anim-fade-in p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm font-medium">{error}</div>}
 
         <button
           disabled={enviando}

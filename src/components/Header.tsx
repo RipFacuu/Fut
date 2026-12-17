@@ -23,6 +23,14 @@ const Header: React.FC = () => {
 
   useEffect(() => setIsMenuOpen(false), [location.pathname]);
 
+  const [scrolled, setScrolled] = useState(false);
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 8);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
   const handleLogout = () => {
     logout();
     navigate('/');
@@ -40,7 +48,7 @@ const Header: React.FC = () => {
     );
 
   return (
-    <header className="sticky top-0 z-40 bg-navy-900/95 backdrop-blur text-white border-b border-white/5">
+    <header className={cn('sticky top-0 z-40 bg-navy-900/95 backdrop-blur text-white border-b border-white/5 transition-shadow duration-300', scrolled && 'shadow-[0_6px_24px_rgba(7,18,43,.35)]')}>
       <div className="container mx-auto px-4">
         <div className="flex items-center justify-between h-16 lg:h-[72px] gap-4">
           <Link to="/" className="flex items-center gap-3 min-w-0">
@@ -115,7 +123,7 @@ const Header: React.FC = () => {
 
       {/* Celular */}
       {isMenuOpen && (
-        <div className="lg:hidden border-t border-white/10 bg-navy-900 pb-4">
+        <div className="lg:hidden border-t border-white/10 bg-navy-900 pb-4 anim-slide-down">
           <nav className="container mx-auto px-4 pt-3 flex flex-col gap-1">
             <NavLink to="/" className={mobileCls} end>
               Inicio
