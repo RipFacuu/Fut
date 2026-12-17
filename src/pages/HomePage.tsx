@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { ChevronRight, School, Trophy, UserPlus } from 'lucide-react';
+import { ChevronRight, Trophy, UserPlus } from 'lucide-react';
 import { useLeague } from '../contexts/LeagueContext';
 import FlyerCarousel from '../components/FlyerCarousel';
 import { getLeagueDefaultLogo } from '../utils/leagueUtils';
@@ -61,7 +61,7 @@ const HomePage: React.FC = () => {
 
       {/* Torneos */}
       <section className="container mx-auto px-4 -mt-14 sm:-mt-20 relative">
-        <div className="grid gap-3 sm:gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-3 sm:gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {ordered.map((league) => {
             const logo = (league as { logo?: string }).logo || getLeagueDefaultLogo(league.id, league.name);
             return (
@@ -85,19 +85,6 @@ const HomePage: React.FC = () => {
               </Link>
             );
           })}
-          <Link
-            to="/escuela"
-            className="group flex items-center gap-4 bg-navy-900 rounded-2xl p-3.5 sm:p-4 shadow-[0_1px_2px_rgba(15,23,42,.06),0_8px_24px_rgba(15,23,42,.10)] hover:bg-navy-800 transition-colors"
-          >
-            <div className="w-14 h-14 rounded-full bg-white/10 flex items-center justify-center flex-shrink-0 text-green-400">
-              <School size={26} />
-            </div>
-            <div className="min-w-0 flex-1">
-              <p className="font-bold text-white leading-tight">Ingreso escuelas / clubes</p>
-              <p className="text-sm text-navy-300 mt-0.5 leading-snug">Acceso con el usuario de tu escuela o club</p>
-            </div>
-            <ChevronRight className="text-navy-400 group-hover:text-white group-hover:translate-x-0.5 transition flex-shrink-0" size={20} />
-          </Link>
         </div>
       </section>
 
