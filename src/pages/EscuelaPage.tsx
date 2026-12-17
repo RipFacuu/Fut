@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Check, X, LogOut, Download, Search, Phone, School, User, Trash2, CreditCard, Printer, Loader2 } from 'lucide-react';
+import { Check, X, LogOut, Search, Phone, School, User, Trash2, CreditCard, Printer, Loader2 } from 'lucide-react';
 import {
   EscuelaSession,
   EscuelasError,
@@ -241,33 +241,6 @@ const PanelEscuela: React.FC<{ session: EscuelaSession; onSalir: () => void }> =
     );
   }, [jugadores, filtro, busqueda]);
 
-  const exportar = () => {
-    const filas = [
-      ['Apellido', 'Nombre', 'DNI', 'Nacimiento', 'Categoría', 'Estado', 'Carnet', 'Cuota al día', 'Seguro', 'Tutor', 'Teléfono', 'Email'],
-      ...jugadores.map((j) => [
-        j.apellido,
-        j.nombre,
-        j.dni,
-        formatoFecha(j.fecha_nacimiento),
-        j.fecha_nacimiento.slice(0, 4),
-        j.estado,
-        j.carnet ? 'Sí' : 'No',
-        j.cuota_al_dia ? 'Sí' : 'No',
-        j.seguro_pago ? 'Sí' : 'No',
-        j.tutor_nombre,
-        j.tutor_telefono,
-        j.tutor_email ?? '',
-      ]),
-    ];
-    const csv = filas.map((f) => f.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(';')).join('\n');
-    const url = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' }));
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `lista-buena-fe-${session.nombre.replace(/\s+/g, '-').toLowerCase()}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
-  };
-
   return (
     <div className="max-w-5xl mx-auto">
       <div className="-mt-4 sm:mt-0 bg-navy-900 text-white sm:rounded-2xl px-4 sm:px-6 py-5 mb-4 flex flex-wrap items-center gap-3">
@@ -283,13 +256,6 @@ const PanelEscuela: React.FC<{ session: EscuelaSession; onSalir: () => void }> =
           >
             {imprimiendo ? <Loader2 size={16} className="animate-spin" /> : <Printer size={16} />}
             {imprimiendo ?? 'Imprimir carnets aprobados'}
-          </button>
-          <button
-            onClick={exportar}
-            disabled={jugadores.length === 0}
-            className="flex items-center gap-1.5 px-3 py-2 text-sm font-semibold rounded-lg bg-white/10 hover:bg-white/15 text-white disabled:opacity-50"
-          >
-            <Download size={16} /> Excel
           </button>
           <button onClick={onSalir} className="flex items-center gap-1.5 px-3 py-2 text-sm font-semibold rounded-lg bg-white/10 hover:bg-white/15 text-white">
             <LogOut size={16} /> Salir
