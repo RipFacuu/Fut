@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { CheckCircle2, Camera, ScanLine, Loader2, CreditCard, ShieldCheck, HeartPulse } from 'lucide-react';
+import { CheckCircle2, Camera, ScanLine, Loader2, CreditCard, ShieldCheck, HeartPulse, Image as ImageIcon } from 'lucide-react';
 import { ANTECEDENTES, DECLARACION, FichaMedica, fichaVacia } from '../utils/fichaMedica';
 import { leerDni, comprimirFoto } from '../utils/dni';
 import CarnetModal from '../components/CarnetModal';
@@ -80,6 +80,7 @@ const InscripcionPage: React.FC = () => {
 
   const elegirFoto = (e: React.ChangeEvent<HTMLInputElement>) => {
     const archivo = e.target.files?.[0];
+    e.target.value = '';
     if (!archivo) return;
     setFoto(archivo);
     setFotoPreview((prev) => {
@@ -227,9 +228,16 @@ const InscripcionPage: React.FC = () => {
           >
             {escaneando ? <Loader2 className="animate-spin" size={20} /> : <ScanLine size={20} />}
             {escaneando ? 'Leyendo DNI…' : 'Sacale una foto al frente del DNI'}
-            <input type="file" accept="image/*" className="hidden" onChange={escanear} disabled={escaneando} />
+            {/* capture abre la cámara directo (en Android, sin esto solo aparece la galería) */}
+            <input type="file" accept="image/*" capture="environment" className="hidden" onChange={escanear} disabled={escaneando} />
           </label>
-          <p className="text-xs text-slate-500 text-center -mt-1">Se completan solos el nombre, el DNI y la fecha de nacimiento.</p>
+          <p className="text-xs text-slate-500 text-center -mt-1">
+            Se completan solos el nombre, el DNI y la fecha de nacimiento.{' '}
+            <label className="text-navy-800 font-semibold underline cursor-pointer whitespace-nowrap">
+              Usar una foto de la galería
+              <input type="file" accept="image/*" className="hidden" onChange={escanear} disabled={escaneando} />
+            </label>
+          </p>
           {dniMsg && (
             <div className={'p-3 rounded-lg text-sm ' + (dniMsg.ok ? 'bg-green-50 text-green-700' : 'bg-yellow-50 text-yellow-800')}>
               {dniMsg.texto}
@@ -261,7 +269,7 @@ const InscripcionPage: React.FC = () => {
           </div>
           <div>
             <p className="text-xs font-semibold text-slate-500 mb-1 ml-1">Foto del jugador *</p>
-            <label className="flex items-center gap-4 cursor-pointer rounded-xl border border-dashed border-slate-300 p-3 hover:border-navy-400 transition-colors">
+            <div className="flex items-center gap-4 rounded-xl border border-dashed border-slate-300 p-3">
               <div className="w-20 h-20 rounded-xl bg-slate-100 overflow-hidden flex items-center justify-center shrink-0">
                 {fotoPreview ? (
                   <img src={fotoPreview} alt="Foto del jugador" className="w-full h-full object-cover" />
@@ -269,12 +277,20 @@ const InscripcionPage: React.FC = () => {
                   <Camera className="text-slate-400" />
                 )}
               </div>
-              <span className="text-sm">
-                <span className="block font-semibold text-navy-900">{foto ? 'Cambiar foto' : 'Sacar o elegir foto'}</span>
-                <span className="text-slate-500">De frente, que se vea bien la cara</span>
-              </span>
-              <input type="file" accept="image/*" className="hidden" onChange={elegirFoto} />
-            </label>
+              <div className="flex-1 min-w-0">
+                <p className="text-sm text-slate-500 mb-2">De frente, que se vea bien la cara</p>
+                <div className="flex flex-wrap gap-2">
+                  <label className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-navy-900 text-white text-sm font-semibold cursor-pointer active:scale-[0.98] transition">
+                    <Camera size={16} /> {foto ? 'Sacar otra' : 'Sacar foto'}
+                    <input type="file" accept="image/*" capture="user" className="hidden" onChange={elegirFoto} />
+                  </label>
+                  <label className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-slate-100 text-slate-700 text-sm font-semibold cursor-pointer active:scale-[0.98] transition">
+                    <ImageIcon size={16} /> Galería
+                    <input type="file" accept="image/*" className="hidden" onChange={elegirFoto} />
+                  </label>
+                </div>
+              </div>
+            </div>
           </div>
          </div>
         </Paso>
