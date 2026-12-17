@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Check, X, LogOut, Search, Phone, School, User, Trash2, CreditCard, Printer, Loader2 } from 'lucide-react';
+import { Check, X, LogOut, Search, Phone, School, User, Trash2, CreditCard, Printer, Loader2, HeartPulse, AlertTriangle } from 'lucide-react';
+import { antecedentesPositivos, descargarFichaPdf, tieneAlertaMedica } from '../utils/fichaMedica';
 import {
   EscuelaSession,
   EscuelasError,
@@ -341,6 +342,16 @@ const PanelEscuela: React.FC<{ session: EscuelaSession; onSalir: () => void }> =
                       {j.tutor_telefono}
                     </a>
                   </p>
+                  {tieneAlertaMedica(j.ficha_medica) && (
+                    <p className="mt-1 inline-flex items-start gap-1 text-xs font-semibold text-red-700 bg-red-50 border border-red-200 rounded-lg px-2 py-1">
+                      <AlertTriangle size={13} className="flex-shrink-0 mt-px" />
+                      <span>
+                        {[...antecedentesPositivos(j.ficha_medica), j.ficha_medica?.medicacion?.trim() && !/^no\b|^ninguna/i.test(j.ficha_medica.medicacion.trim()) ? `Medicación: ${j.ficha_medica.medicacion.trim()}` : '']
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </span>
+                    </p>
+                  )}
                 </div>
                 <div className="ml-auto flex items-center gap-2">
                   <button
@@ -360,6 +371,25 @@ const PanelEscuela: React.FC<{ session: EscuelaSession; onSalir: () => void }> =
                   >
                     <CreditCard size={14} /> Carnet
                   </button>
+                  {j.ficha_medica && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        descargarFichaPdf({
+                          escuela: session.nombre,
+                          nombre: j.nombre,
+                          apellido: j.apellido,
+                          dni: j.dni,
+                          fechaNacimiento: j.fecha_nacimiento,
+                          tutorTelefono: j.tutor_telefono,
+                          ficha: j.ficha_medica!,
+                        })
+                      }
+                      className="flex items-center gap-1 px-2.5 py-1 rounded-lg border text-xs font-medium text-navy-800 border-slate-200"
+                    >
+                      <HeartPulse size={14} /> Ficha
+                    </button>
+                  )}
                   <span className={cn('px-2 py-0.5 rounded-full text-xs font-medium capitalize', badge[j.estado])}>
                     {j.estado}
                   </span>

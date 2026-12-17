@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { CheckCircle2, Camera, ScanLine, Loader2, CreditCard, ShieldCheck } from 'lucide-react';
+import { CheckCircle2, Camera, ScanLine, Loader2, CreditCard, ShieldCheck, HeartPulse } from 'lucide-react';
+import { ANTECEDENTES, DECLARACION, FichaMedica, fichaVacia } from '../utils/fichaMedica';
 import { leerDni, comprimirFoto } from '../utils/dni';
 import CarnetModal from '../components/CarnetModal';
 import { DatosCarnet } from '../utils/carnet';
@@ -33,7 +34,16 @@ const vacio = {
 const InscripcionPage: React.FC = () => {
   const [escuelas, setEscuelas] = useState<EscuelaPublica[]>([]);
   const [form, setForm] = useState(vacio);
-  const [acepta, setAcepta] = useState(false);
+  const [ficha, setFicha] = useState<FichaMedica>(fichaVacia);
+  const acepta = ficha.acepta;
+  const setF = (campo: keyof FichaMedica) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
+    setFicha((f) => ({ ...f, [campo]: e.target.value }));
+  const setAntecedente = (key: string, valor: boolean) =>
+    setFicha((f) => ({ ...f, antecedentes: { ...f.antecedentes, [key]: valor } }));
+  const sinAntecedentes = () =>
+    setFicha((f) => ({ ...f, antecedentes: Object.fromEntries(ANTECEDENTES.map((a) => [a.key, false])) }));
+  const respondidos = ANTECEDENTES.filter((a) => typeof ficha.antecedentes[a.key] === 'boolean').length;
+  const hayPositivos = ANTECEDENTES.some((a) => ficha.antecedentes[a.key]);
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState('');
   const [listo, setListo] = useState<{ jugador: string; escuela: string; carnet: DatosCarnet } | null>(null);
@@ -105,9 +115,17 @@ const InscripcionPage: React.FC = () => {
               ? 'Falta la foto del jugador.'
               : !form.tutorNombre.trim() || !form.tutorTelefono.trim()
                 ? 'Completá los datos del padre, madre o tutor.'
-                : !acepta
-                  ? 'Tenés que aceptar la autorización para continuar.'
-                  : '';
+                : !ficha.direccion.trim() || !ficha.obra_social.trim()
+                  ? 'Completá la dirección y la obra social en la ficha médica.'
+                  : ficha.tel_emergencia.replace(/\D/g, '').length < 6
+                    ? 'Completá el teléfono para casos de emergencia.'
+                    : respondidos < ANTECEDENTES.length
+                      ? `Respondé SÍ o NO en todas las preguntas de la ficha médica (faltan ${ANTECEDENTES.length - respondidos}).`
+                      : ficha.firma.trim().length < 3
+                        ? 'Escribí tu nombre y apellido como firma de la ficha médica.'
+                        : !acepta
+                          ? 'Tenés que aceptar la declaración jurada y los términos para continuar.'
+                          : '';
     if (faltante) {
       setError(faltante);
       if (!form.escuelaId) escuelaRef.current?.focus();
@@ -117,7 +135,7 @@ const InscripcionPage: React.FC = () => {
     try {
       if (!foto) throw new Error('Falta la foto del jugador.');
       const fotoPath = await subirFotoJugador(await comprimirFoto(foto));
-      await inscribirJugador({ ...form, escuelaId: Number(form.escuelaId), fotoPath });
+      await inscribirJugador({ ...form, escuelaId: Number(form.escuelaId), fotoPath, ficha });
       const escuela = escuelas.find((x) => x.id === Number(form.escuelaId))?.nombre ?? '';
       setListo({
         jugador: `${form.nombre} ${form.apellido}`,
@@ -133,7 +151,7 @@ const InscripcionPage: React.FC = () => {
         },
       });
       setForm({ ...vacio, escuelaId: form.escuelaId, tutorNombre: form.tutorNombre, tutorTelefono: form.tutorTelefono, tutorEmail: form.tutorEmail });
-      setAcepta(false);
+      setFicha(fichaVacia());
       setFoto(null);
       setFotoPreview(null);
       setDniMsg(null);
@@ -286,13 +304,103 @@ const InscripcionPage: React.FC = () => {
               onChange={set('tutorEmail')}
             />
           </div>
-          <label className="flex items-start gap-3 text-sm text-slate-600 mt-4 cursor-pointer">
-          <input type="checkbox" className="mt-0.5 w-5 h-5 accent-green-600 flex-shrink-0" checked={acepta} onChange={(e) => setAcepta(e.target.checked)} required />
-          <span>
-            Soy el padre, madre o tutor y autorizo a la escuela y a la liga a usar estos datos solo para la inscripción y la
-            lista de buena fe.
-          </span>
-          </label>
+        </Paso>
+
+        <Paso n={4} titulo="Ficha médica">
+          <p className="text-sm text-slate-500 -mt-2 mb-4 flex items-start gap-2">
+            <HeartPulse size={18} className="text-red-500 flex-shrink-0 mt-0.5" />
+            Declaración jurada de antecedentes clínicos. Solo la ve la escuela del jugador.
+          </p>
+          <div className="grid gap-3 sm:grid-cols-6">
+            <input className={inputCls + ' sm:col-span-4'} placeholder="Dirección *" value={ficha.direccion} onChange={setF('direccion')} />
+            <input className={inputCls + ' sm:col-span-2'} placeholder="Código postal" inputMode="numeric" value={ficha.cp} onChange={setF('cp')} />
+            <input className={inputCls + ' sm:col-span-3'} placeholder="Teléfono fijo (opcional)" inputMode="tel" value={ficha.telefono} onChange={setF('telefono')} />
+            <input className={inputCls + ' sm:col-span-3'} placeholder="Obra social * (o “No tiene”)" value={ficha.obra_social} onChange={setF('obra_social')} />
+            <input className={inputCls + ' sm:col-span-3'} placeholder="Altura (ej: 1,40 m)" value={ficha.altura} onChange={setF('altura')} />
+            <input className={inputCls + ' sm:col-span-3'} placeholder="Peso (ej: 35 kg)" value={ficha.peso} onChange={setF('peso')} />
+            <input className={inputCls + ' sm:col-span-6'} placeholder="Teléfono en caso de emergencia *" inputMode="tel" value={ficha.tel_emergencia} onChange={setF('tel_emergencia')} />
+            <input className={inputCls + ' sm:col-span-3'} placeholder="Servicio de emergencia (ej: Urgencias)" value={ficha.servicio_emergencia} onChange={setF('servicio_emergencia')} />
+            <input className={inputCls + ' sm:col-span-3'} placeholder="Teléfono del servicio" inputMode="tel" value={ficha.tel_servicio_emergencia} onChange={setF('tel_servicio_emergencia')} />
+          </div>
+
+          <div className="mt-6 flex items-end justify-between gap-3">
+            <div>
+              <p className="font-semibold text-slate-900">¿Padece alguna alteración o enfermedad? *</p>
+              <p className="text-xs text-slate-500 mt-0.5">{respondidos} de {ANTECEDENTES.length} respondidas</p>
+            </div>
+            <button
+              type="button"
+              onClick={sinAntecedentes}
+              className="text-xs font-semibold text-navy-800 bg-navy-50 hover:bg-navy-100 px-3 py-2 rounded-lg whitespace-nowrap"
+            >
+              Todo NO
+            </button>
+          </div>
+          <ul className="mt-3 divide-y divide-slate-100 border border-slate-200 rounded-xl overflow-hidden">
+            {ANTECEDENTES.map((a) => {
+              const v = ficha.antecedentes[a.key];
+              return (
+                <li key={a.key} className={'flex items-center gap-3 px-3 py-2.5 ' + (v === true ? 'bg-red-50/60' : '')}>
+                  <span className="flex-1 text-sm text-slate-800 leading-snug">{a.label}</span>
+                  <div className="flex rounded-lg bg-slate-100 p-0.5 flex-shrink-0">
+                    {[true, false].map((op) => (
+                      <button
+                        key={String(op)}
+                        type="button"
+                        onClick={() => setAntecedente(a.key, op)}
+                        className={
+                          'w-11 py-1.5 rounded-md text-xs font-bold transition-colors ' +
+                          (v === op
+                            ? op
+                              ? 'bg-red-500 text-white shadow-sm'
+                              : 'bg-navy-900 text-white shadow-sm'
+                            : 'text-slate-500')
+                        }
+                      >
+                        {op ? 'SÍ' : 'NO'}
+                      </button>
+                    ))}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+          {hayPositivos && (
+            <textarea
+              className={inputCls + ' mt-3 min-h-[80px]'}
+              placeholder="Contanos brevemente lo que marcaste con SÍ (opcional)"
+              value={ficha.detalle_antecedentes}
+              onChange={setF('detalle_antecedentes')}
+            />
+          )}
+          <input
+            className={inputCls + ' mt-3'}
+            placeholder="¿Toma alguna medicación? ¿Cuál? (si no, “No”)"
+            value={ficha.medicacion}
+            onChange={setF('medicacion')}
+          />
+
+          <div className="mt-6 rounded-xl bg-slate-50 border border-slate-200 p-4">
+            <p className="text-xs text-slate-600 leading-relaxed">{DECLARACION}</p>
+            <input
+              className={inputCls + ' mt-4'}
+              placeholder="Firma: nombre y apellido del padre, madre o tutor *"
+              value={ficha.firma}
+              onChange={setF('firma')}
+            />
+            <label className="flex items-start gap-3 text-sm text-slate-700 mt-4 cursor-pointer">
+              <input
+                type="checkbox"
+                className="mt-0.5 w-5 h-5 accent-green-600 flex-shrink-0"
+                checked={acepta}
+                onChange={(e) => setFicha((f) => ({ ...f, acepta: e.target.checked }))}
+              />
+              <span>
+                Soy el padre, madre o tutor. Acepto la declaración jurada y autorizo a la escuela y a la liga a usar estos datos
+                solo para la inscripción y la lista de buena fe.
+              </span>
+            </label>
+          </div>
         </Paso>
 
         {error && <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm font-medium">{error}</div>}

@@ -1,3 +1,4 @@
+import { FichaMedica } from '../utils/fichaMedica';
 import { supabase } from '../lib/supabase';
 
 export const ADMIN_TOKEN_KEY = 'admin_rpc_token';
@@ -36,6 +37,7 @@ export interface Jugador {
   seguro_pago: boolean;
   observaciones: string | null;
   created_at: string;
+  ficha_medica: FichaMedica | null;
 }
 
 export interface EscuelaSession {
@@ -55,6 +57,7 @@ const MENSAJES: Record<string, string> = {
   FECHA_INVALIDA: 'Revisá la fecha de nacimiento.',
   YA_INSCRIPTO: 'Este DNI ya está inscripto en esa escuela.',
   FOTO_INVALIDA: 'No se pudo guardar la foto. Probá de nuevo.',
+  FICHA_INCOMPLETA: 'Faltan datos en la ficha médica. Revisala y volvé a enviar.',
   JUGADOR_NO_ENCONTRADO: 'No se encontró el jugador.',
 };
 
@@ -120,6 +123,7 @@ export async function inscribirJugador(datos: {
   tutorTelefono: string;
   tutorEmail?: string;
   fotoPath?: string | null;
+  ficha?: FichaMedica;
 }): Promise<void> {
   await rpc('inscribir_jugador', {
     p_escuela_id: datos.escuelaId,
@@ -131,6 +135,7 @@ export async function inscribirJugador(datos: {
     p_tutor_telefono: datos.tutorTelefono,
     p_tutor_email: datos.tutorEmail || null,
     p_foto_path: datos.fotoPath ?? null,
+    p_ficha: datos.ficha ?? null,
   });
 }
 
