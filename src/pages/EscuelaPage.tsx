@@ -66,7 +66,7 @@ const LoginEscuela: React.FC<{ onLogin: (s: EscuelaSession) => void }> = ({ onLo
           <div className="mx-auto w-14 h-14 rounded-2xl bg-navy-900 text-green-400 flex items-center justify-center mb-3">
             <School size={28} />
           </div>
-          <h1 className="font-display text-3xl font-extrabold uppercase text-navy-900 tracking-wide leading-none">Acceso escuelas</h1>
+          <h1 className="font-display text-3xl font-extrabold uppercase text-navy-900 tracking-wide leading-none">Ingreso escuelas / clubes</h1>
           <p className="text-sm text-slate-500 mt-2">Ingresá con el usuario que te dio la liga.</p>
         </div>
         <input

@@ -126,7 +126,7 @@ const Header: React.FC = () => {
             </NavLink>
             <div className="flex gap-2 mt-3 pt-3 border-t border-white/10">
               <Link to="/escuela" className="flex-1 text-center px-4 py-2.5 rounded-xl text-sm font-semibold text-navy-100 bg-white/5">
-                Acceso escuelas
+                Ingreso escuelas / clubes
               </Link>
               {isAuthenticated ? (
                 <>
