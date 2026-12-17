@@ -309,9 +309,8 @@ const InscripcionPage: React.FC = () => {
         <ShieldCheck size={14} /> Tus datos se usan solo para la inscripción en la liga.
       </p>
       <p className="text-center text-sm text-slate-500 mt-4 mb-6">
-        ¿Sos de una escuela?{' '}
         <Link to="/escuela" className="text-navy-800 font-semibold hover:underline">
-          Ingresá acá
+          Ingreso de escuela/club
         </Link>
       </p>
       </div>
