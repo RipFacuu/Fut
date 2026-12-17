@@ -9,7 +9,7 @@
   }
   
   html {
-    background-color: #eef2ff;
+    background-color: #f3f5f9;
   }
 
   body {
@@ -24,7 +24,7 @@
     inset: 0;
     z-index: -1;
     pointer-events: none;
-    @apply bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-50;
+    background: #f3f5f9;
   }
   
   h1, h2, h3, h4, h5, h6 {
@@ -32,7 +32,7 @@
   }
   
   h1 {
-    @apply text-4xl md:text-5xl lg:text-6xl bg-gradient-to-r from-primary-600 to-accent-600 bg-clip-text text-transparent;
+    @apply text-3xl md:text-4xl text-navy-900;
   }
   
   h2 {
@@ -350,5 +350,21 @@
   .card:hover,
   .league-panel:hover {
     transform: none;
+  }
+}
+
+/* Fila de fichas desplazable (categorías / zonas) */
+.chips-scroll {
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+.chips-scroll::-webkit-scrollbar {
+  display: none;
+}
+@media (min-width: 640px) {
+  .chips-scroll {
+    flex-wrap: wrap;
+    overflow: visible;
   }
 }

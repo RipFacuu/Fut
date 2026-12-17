@@ -4,6 +4,19 @@ export default {
   theme: {
     extend: {
       colors: {
+        navy: {
+          50: '#f2f5fb',
+          100: '#e3e9f5',
+          200: '#c7d2e8',
+          300: '#93a4c7',
+          400: '#6178a8',
+          500: '#3c5488',
+          600: '#2a3f6e',
+          700: '#1c2f58',
+          800: '#132448',
+          900: '#0b1b3f',
+          950: '#07122b',
+        },
         primary: {
           50: '#eff6ff',
           100: '#dbeafe',
@@ -47,7 +60,7 @@ export default {
       fontFamily: {
         'sans': ['Inter', 'system-ui', 'sans-serif'],
         'heading': ['Poppins', 'system-ui', 'sans-serif'],
-        'display': ['Montserrat', 'system-ui', 'sans-serif'],
+        'display': ['"Barlow Condensed"', 'Inter', 'system-ui', 'sans-serif'],
       },
       animation: {
         'fade-in': 'fadeIn 0.6s ease-out',

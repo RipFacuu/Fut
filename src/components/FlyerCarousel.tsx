@@ -64,11 +64,7 @@ const FlyerCarousel: React.FC = () => {
   };
 
   if (loading) {
-    return (
-      <div className="w-full h-64 bg-gradient-to-r from-slate-100 to-slate-200 rounded-2xl animate-pulse flex items-center justify-center">
-        <div className="text-slate-500">Cargando flyers...</div>
-      </div>
-    );
+    return null;
   }
 
   if (flyers.length === 0) {

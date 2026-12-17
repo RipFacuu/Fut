@@ -81,7 +81,7 @@ const CarnetModal: React.FC<{ datos: DatosCarnet; onCerrar: () => void }> = ({ d
           <button
             onClick={descargar}
             disabled={lado === 'frente' && !frente}
-            className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-primary-600 text-white text-sm font-medium disabled:opacity-50"
+            className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-white/15 hover:bg-white/25 text-white text-sm font-semibold disabled:opacity-50"
           >
             <Download size={16} /> Imagen del {lado}
           </button>

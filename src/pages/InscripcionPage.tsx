@@ -1,13 +1,23 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { CheckCircle2, ClipboardList, Camera, ScanLine, Loader2, CreditCard } from 'lucide-react';
+import { CheckCircle2, Camera, ScanLine, Loader2, CreditCard, ShieldCheck } from 'lucide-react';
 import { leerDni, comprimirFoto } from '../utils/dni';
 import CarnetModal from '../components/CarnetModal';
 import { DatosCarnet } from '../utils/carnet';
 import { EscuelaPublica, escuelasPublicas, inscribirJugador, subirFotoJugador } from '../services/escuelasService';
 
 const inputCls =
-  'w-full border border-gray-300 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500';
+  'w-full bg-white border border-slate-300 rounded-xl px-3.5 py-3 text-[15px] text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-navy-500 focus:ring-2 focus:ring-navy-100';
+
+const Paso: React.FC<{ n: number; titulo: string; children: React.ReactNode }> = ({ n, titulo, children }) => (
+  <section className="bg-white rounded-2xl p-4 sm:p-6 shadow-[0_1px_2px_rgba(15,23,42,.06),0_8px_24px_rgba(15,23,42,.05)]">
+    <h2 className="flex items-center gap-3 font-sans text-base sm:text-lg font-bold text-slate-900 tracking-normal mb-4">
+      <span className="w-7 h-7 rounded-full bg-navy-900 text-white text-sm font-bold flex items-center justify-center">{n}</span>
+      {titulo}
+    </h2>
+    {children}
+  </section>
+);
 
 const vacio = {
   escuelaId: '',
@@ -136,18 +146,21 @@ const InscripcionPage: React.FC = () => {
   };
 
   return (
-    <div className="container mx-auto px-4 py-8 max-w-2xl">
-      <div className="mb-6">
-        <h1 className="text-2xl md:text-3xl font-bold flex items-center gap-2">
-          <ClipboardList className="text-primary-600" /> Lista de buena fe
+    <div className="max-w-2xl mx-auto">
+      <div className="-mt-4 sm:mt-0 bg-navy-900 text-white sm:rounded-2xl px-5 sm:px-7 pt-6 pb-16 relative overflow-hidden">
+        <div className="pointer-events-none absolute -right-16 -bottom-16 w-56 h-56 rounded-full border-[3px] border-white/[0.06]" />
+        <span className="text-[11px] font-bold tracking-[0.18em] uppercase text-green-400">Inscripción de jugadores</span>
+        <h1 className="font-display text-4xl sm:text-5xl font-extrabold uppercase text-white leading-none mt-2 tracking-wide">
+          Lista de buena fe
         </h1>
-        <p className="text-gray-600 mt-2">
+        <p className="text-navy-200 mt-3 text-[15px] leading-relaxed max-w-md">
           Inscribí a tu hijo o hija en su escuela. La escuela revisa la inscripción y la aprueba cuando estén al día los pagos.
         </p>
       </div>
+      <div className="px-3 sm:px-0 -mt-10 relative">
 
       {listo && (
-        <div className="mb-6 p-4 rounded-xl bg-green-50 border border-green-200 text-green-800 flex gap-3">
+        <div className="mb-4 p-4 rounded-2xl bg-green-50 border border-green-200 text-green-800 flex gap-3 shadow-sm">
           <CheckCircle2 className="shrink-0 mt-0.5" />
           <div>
             <p className="font-semibold">¡Inscripción enviada!</p>
@@ -168,9 +181,8 @@ const InscripcionPage: React.FC = () => {
 
       {verCarnet && listo && <CarnetModal datos={listo.carnet} onCerrar={() => setVerCarnet(false)} />}
 
-      <form onSubmit={enviar} className="bg-white rounded-2xl shadow-sm border border-gray-100 p-5 md:p-6 space-y-5">
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">Escuela *</label>
+      <form onSubmit={enviar} className="space-y-3 sm:space-y-4">
+        <Paso n={1} titulo="Escuela">
           <select
             ref={escuelaRef}
             className={`${inputCls} ${error && !form.escuelaId ? 'border-red-400 ring-2 ring-red-200' : ''}`}
@@ -185,21 +197,21 @@ const InscripcionPage: React.FC = () => {
               </option>
             ))}
           </select>
-        </div>
+        </Paso>
 
-        <fieldset className="space-y-3">
-          <legend className="text-sm font-semibold text-gray-800 mb-1">Datos del jugador</legend>
+        <Paso n={2} titulo="Datos del jugador">
+         <div className="space-y-3">
           <label
             className={
-              'flex items-center justify-center gap-2 w-full border-2 border-dashed rounded-xl py-4 cursor-pointer font-medium ' +
-              (escaneando ? 'border-gray-300 text-gray-400' : 'border-primary-400 text-primary-700 bg-primary-50')
+              'flex items-center justify-center gap-2 w-full rounded-xl py-4 cursor-pointer font-semibold transition-colors ' +
+              (escaneando ? 'bg-slate-100 text-slate-400' : 'bg-navy-900 text-white hover:bg-navy-800')
             }
           >
             {escaneando ? <Loader2 className="animate-spin" size={20} /> : <ScanLine size={20} />}
             {escaneando ? 'Leyendo DNI…' : 'Sacale una foto al frente del DNI'}
             <input type="file" accept="image/*" className="hidden" onChange={escanear} disabled={escaneando} />
           </label>
-          <p className="text-xs text-gray-500 -mt-1">Se completan solos el nombre, el DNI y la fecha de nacimiento.</p>
+          <p className="text-xs text-slate-500 text-center -mt-1">Se completan solos el nombre, el DNI y la fecha de nacimiento.</p>
           {dniMsg && (
             <div className={'p-3 rounded-lg text-sm ' + (dniMsg.ok ? 'bg-green-50 text-green-700' : 'bg-yellow-50 text-yellow-800')}>
               {dniMsg.texto}
@@ -217,6 +229,7 @@ const InscripcionPage: React.FC = () => {
               required
             />
             <div>
+              <label className="block text-xs font-semibold text-slate-500 mb-1 ml-1">Fecha de nacimiento</label>
               <input
                 type="date"
                 className={inputCls}
@@ -225,29 +238,30 @@ const InscripcionPage: React.FC = () => {
                 required
                 aria-label="Fecha de nacimiento"
               />
-              <p className="text-xs text-gray-500 mt-1">
-                Fecha de nacimiento{anio && <> · Categoría <b>{anio}</b></>}
-              </p>
+              {anio && <p className="text-xs text-slate-500 mt-1 ml-1">Categoría <b>{anio}</b></p>}
             </div>
           </div>
           <div>
-            <p className="text-sm font-medium text-gray-700 mb-1">Foto del jugador *</p>
-            <label className="flex items-center gap-3 cursor-pointer">
-              <div className="w-20 h-20 rounded-xl bg-gray-100 border border-gray-200 overflow-hidden flex items-center justify-center shrink-0">
+            <p className="text-xs font-semibold text-slate-500 mb-1 ml-1">Foto del jugador *</p>
+            <label className="flex items-center gap-4 cursor-pointer rounded-xl border border-dashed border-slate-300 p-3 hover:border-navy-400 transition-colors">
+              <div className="w-20 h-20 rounded-xl bg-slate-100 overflow-hidden flex items-center justify-center shrink-0">
                 {fotoPreview ? (
                   <img src={fotoPreview} alt="Foto del jugador" className="w-full h-full object-cover" />
                 ) : (
-                  <Camera className="text-gray-400" />
+                  <Camera className="text-slate-400" />
                 )}
               </div>
-              <span className="text-sm text-primary-700 font-medium">{foto ? 'Cambiar foto' : 'Sacar o elegir una foto de la cara'}</span>
+              <span className="text-sm">
+                <span className="block font-semibold text-navy-900">{foto ? 'Cambiar foto' : 'Sacar o elegir foto'}</span>
+                <span className="text-slate-500">De frente, que se vea bien la cara</span>
+              </span>
               <input type="file" accept="image/*" className="hidden" onChange={elegirFoto} />
             </label>
           </div>
-        </fieldset>
+         </div>
+        </Paso>
 
-        <fieldset className="space-y-3">
-          <legend className="text-sm font-semibold text-gray-800 mb-1">Datos del padre, madre o tutor</legend>
+        <Paso n={3} titulo="Padre, madre o tutor">
           <div className="grid gap-3 sm:grid-cols-2">
             <input
               className={inputCls}
@@ -272,32 +286,35 @@ const InscripcionPage: React.FC = () => {
               onChange={set('tutorEmail')}
             />
           </div>
-        </fieldset>
-
-        <label className="flex items-start gap-2 text-sm text-gray-700">
-          <input type="checkbox" className="mt-1" checked={acepta} onChange={(e) => setAcepta(e.target.checked)} required />
+          <label className="flex items-start gap-3 text-sm text-slate-600 mt-4 cursor-pointer">
+          <input type="checkbox" className="mt-0.5 w-5 h-5 accent-green-600 flex-shrink-0" checked={acepta} onChange={(e) => setAcepta(e.target.checked)} required />
           <span>
             Soy el padre, madre o tutor y autorizo a la escuela y a la liga a usar estos datos solo para la inscripción y la
             lista de buena fe.
           </span>
-        </label>
+          </label>
+        </Paso>
 
-        {error && <div className="p-3 rounded-lg bg-red-50 text-red-700 text-sm">{error}</div>}
+        {error && <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm font-medium">{error}</div>}
 
         <button
           disabled={enviando}
-          className="w-full bg-primary-600 hover:bg-primary-700 text-white font-semibold py-3 rounded-xl disabled:opacity-50"
+          className="w-full bg-green-500 hover:bg-green-400 text-green-950 text-base font-bold py-4 rounded-xl disabled:opacity-50 shadow-sm transition-colors"
         >
           {enviando ? 'Enviando…' : 'Enviar inscripción'}
         </button>
       </form>
 
-      <p className="text-center text-sm text-gray-500 mt-6">
+      <p className="flex items-center justify-center gap-1.5 text-xs text-slate-400 mt-4">
+        <ShieldCheck size={14} /> Tus datos se usan solo para la inscripción en la liga.
+      </p>
+      <p className="text-center text-sm text-slate-500 mt-4 mb-6">
         ¿Sos de una escuela?{' '}
-        <Link to="/escuela" className="text-primary-700 font-medium hover:underline">
+        <Link to="/escuela" className="text-navy-800 font-semibold hover:underline">
           Ingresá acá
         </Link>
       </p>
+      </div>
     </div>
   );
 };

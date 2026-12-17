@@ -1,16 +1,12 @@
-import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { useLeague, Fixture } from '../contexts/LeagueContext';
 import { getLeaguePathId, resolveLeagueIdFromSlug } from '../utils/leagueSlug';
-import CategoryPanel from '../components/league/CategoryPanel';
-import { Trophy, Users, ClipboardList, Newspaper, ArrowLeft } from 'lucide-react';
+import { Trophy, Newspaper, ArrowLeft, ChevronDown, ChevronRight, CalendarDays } from 'lucide-react';
 import { cn } from '../utils/cn';
-import ZonePanel from '../components/league/ZonePanel';
 import PublicStandingsTable from '../components/league/PublicStandingsTable';
 import { formatShortDate } from '../utils/dateUtils';
 import { isLigaParticipando, getLeagueDefaultLogo } from '../utils/leagueUtils';
-
-type Tab = 'fixtures' | 'results' | 'standings' | 'teams';
 
 const LeaguePage: React.FC = () => {
   const { leagueId: routeLeagueId } = useParams<{ leagueId: string }>();
@@ -30,14 +26,13 @@ const LeaguePage: React.FC = () => {
     [routeLeagueId, leagues]
   );
 
-  const [activeTab, setActiveTab] = useState<Tab>('fixtures');
   const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null);
   const [selectedZoneId, setSelectedZoneId] = useState<string | null>(null);
-  const [] = useState(true);
-  const [viewMode, setViewMode] = useState<'init' | 'fixture' | 'standings'>('init');
+  const [searchParams] = useSearchParams();
+  const [viewMode, setViewMode] = useState<'init' | 'fixture' | 'standings'>(
+    searchParams.get('ver') === 'posiciones' ? 'standings' : 'init'
+  );
   const [sortedFixtures, setSortedFixtures] = useState<Fixture[]>([]);
-  const standingsRef = useRef<HTMLDivElement>(null);
-  const pendingScrollRef = useRef(false);
 
   // Función de ordenamiento robusta
   const getFixtureOrder = useCallback((fixture: Fixture) => {
@@ -64,12 +59,6 @@ const LeaguePage: React.FC = () => {
   useEffect(() => {
     const leagueFixtures = globalFixtures.filter(f => f.leagueId === leagueId);
     setSortedFixtures(sortFixtures(leagueFixtures));
-    // Debug
-    console.log('Fixtures ordenados:', sortFixtures(leagueFixtures).map(f => ({
-      date: f.date,
-      order: getFixtureOrder(f),
-      zone: zones.find(z => z.id === f.zoneId)?.name
-    })));
   }, [globalFixtures, leagueId, sortFixtures, zones, getFixtureOrder]);
 
   // Get league data
@@ -160,16 +149,6 @@ const LeaguePage: React.FC = () => {
     }
   }, [league]);
   
-  // Scroll automático a la tabla de posiciones cuando se selecciona categoría y zona
-  useEffect(() => {
-    if (!pendingScrollRef.current || !selectedCategoryId || !selectedZoneId) return;
-    pendingScrollRef.current = false;
-    const t = window.setTimeout(() => {
-      standingsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }, 120);
-    return () => window.clearTimeout(t);
-  }, [selectedCategoryId, selectedZoneId]);
-  
   if (!league) {
     return <div className="text-center py-12">Liga no encontrada</div>;
   }
@@ -189,180 +168,149 @@ const LeaguePage: React.FC = () => {
     return a.name.localeCompare(b.name);
   });
   
-  // Mover getLeagueIcon antes de cualquier uso
-  const getLeagueIcon = () => {
-    if (ligaParticipando) {
-      return <Trophy size={32} className="text-primary-600" />;
-    }
-    switch (league.id) {
-      case 'lifufe':
-        return <Users size={32} className="text-accent-600" />;
-      case 'mundialito':
-        return <ClipboardList size={32} className="text-secondary-600" />;
-      default:
-        return <Trophy size={32} className="text-primary-600" />;
-    }
-  };
-  
   const leagueLogo = (league as { logo?: string }).logo || getLeagueDefaultLogo(league.id, league.name);
+  const esMundialito = league.id === 'mundialito' || league.id === '3';
+  const sinFixture = (league.name || '').toLowerCase().includes('lobitos');
 
-  // NUEVO: Mostrar selector visual inicial SOLO si no es mundialito
-  if (viewMode === 'init' && league.id !== 'mundialito') {
-    return (
-      <div className="flex flex-col items-center justify-center min-h-[60vh] px-4 py-8">
-        <div className="relative mb-4">
-          <div className="absolute inset-0 bg-gradient-to-r from-primary-400 to-accent-400 rounded-full blur-lg opacity-40"></div>
-          <div className="relative w-24 h-24 rounded-full bg-white border-2 border-white shadow-lg overflow-hidden flex items-center justify-center">
-            {leagueLogo ? (
-              <img src={leagueLogo} alt={league.name} className="w-full h-full object-cover scale-110" />
-            ) : (
-              <Trophy size={40} className="text-primary-500" />
-            )}
-          </div>
+  const volver = () => {
+    setViewMode('init');
+    window.scrollTo({ top: 0 });
+  };
+
+  const LogoLiga = ({ size }: { size: string }) => (
+    <div className={cn(size, 'rounded-full bg-white ring-2 ring-white overflow-hidden flex items-center justify-center flex-shrink-0')}>
+      {leagueLogo ? (
+        <img src={leagueLogo} alt="" className="w-full h-full object-cover" />
+      ) : (
+        <Trophy className="text-amber-500 w-1/2 h-1/2" />
+      )}
+    </div>
+  );
+
+  // Banda superior oscura de cada vista
+  const Banda = ({ titulo, children }: { titulo: string; children?: React.ReactNode }) => (
+    <div className="-mt-4 sm:mt-0 bg-navy-900 text-white sm:rounded-2xl px-4 sm:px-6 pt-4 pb-5 sm:py-6">
+      {!esMundialito && (
+        <button onClick={volver} className="inline-flex items-center gap-1 text-sm text-navy-300 hover:text-white -ml-1 px-1 py-1">
+          <ArrowLeft size={16} /> Volver
+        </button>
+      )}
+      <div className="flex items-center gap-3 mt-2">
+        <LogoLiga size="w-11 h-11 sm:w-12 sm:h-12" />
+        <div className="min-w-0">
+          <h1 className="font-display text-[28px] sm:text-4xl font-extrabold uppercase text-white leading-none tracking-wide">{titulo}</h1>
+          <p className="text-navy-300 text-sm mt-1 truncate">{league.name}</p>
         </div>
-        <h1 className="text-2xl sm:text-3xl font-bold text-center mb-1">{league.name}</h1>
-        <p className="text-slate-500 text-center mb-8">¿Qué querés ver?</p>
-        <div className="flex flex-col md:flex-row gap-4 w-full max-w-sm md:max-w-xl">
-          {/* En Copa Lobitos ocultamos el botón de Fixture y dejamos solo Tabla de Posiciones */}
-          {!(league.name && league.name.toLowerCase().includes('lobitos')) && (
+      </div>
+      {children}
+    </div>
+  );
+
+  // Portada de la liga: elegir qué ver
+  if (viewMode === 'init' && !esMundialito) {
+    const opciones = [
+      ...(!sinFixture
+        ? [{ key: 'fixture' as const, icon: CalendarDays, titulo: 'Fixture', texto: 'Partidos de cada fecha' }]
+        : []),
+      { key: 'standings' as const, icon: Trophy, titulo: 'Tabla de posiciones', texto: 'Todas las zonas y categorías' },
+    ];
+    return (
+      <div className="max-w-3xl mx-auto min-h-[65vh]">
+        <div className="-mt-4 sm:mt-0 bg-gradient-to-br from-navy-900 to-navy-800 text-white sm:rounded-2xl px-5 pt-8 pb-16 text-center relative overflow-hidden">
+          <div className="pointer-events-none absolute -right-20 -bottom-20 w-64 h-64 rounded-full border-[3px] border-white/[0.06]" />
+          <div className="flex justify-center">
+            <LogoLiga size="w-24 h-24" />
+          </div>
+          <h1 className="font-display text-4xl sm:text-5xl font-extrabold uppercase text-white leading-none mt-4 tracking-wide">
+            {league.name}
+          </h1>
+          <p className="text-navy-300 mt-2">¿Qué querés ver?</p>
+        </div>
+        <div className="px-4 sm:px-6 -mt-10 relative grid gap-3 sm:grid-cols-2">
+          {opciones.map(({ key, icon: Icon, titulo, texto }) => (
             <button
-              className="flex-1 flex items-center justify-center gap-3 px-6 py-5 rounded-2xl bg-gradient-to-r from-blue-500 to-indigo-600 text-white text-lg font-semibold shadow-lg hover:scale-105 active:scale-[0.98] transition-all"
-              onClick={() => setViewMode('fixture')}
+              key={key}
+              onClick={() => setViewMode(key)}
+              className="group flex items-center gap-4 bg-white rounded-2xl p-4 text-left shadow-[0_1px_2px_rgba(15,23,42,.06),0_8px_24px_rgba(15,23,42,.08)] hover:shadow-[0_1px_2px_rgba(15,23,42,.08),0_12px_32px_rgba(15,23,42,.14)] active:scale-[0.99] transition"
             >
-              <ClipboardList size={22} />
-              Fixture
+              <div className={cn('w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0', key === 'standings' ? 'bg-green-500 text-green-950' : 'bg-navy-900 text-white')}>
+                <Icon size={22} />
+              </div>
+              <div className="flex-1 min-w-0">
+                <p className="font-bold text-slate-900 text-lg leading-tight">{titulo}</p>
+                <p className="text-sm text-slate-500">{texto}</p>
+              </div>
+              <ChevronRight className="text-slate-300 group-hover:text-navy-700" size={20} />
             </button>
-          )}
-          <button
-            className="flex-1 flex items-center justify-center gap-3 px-6 py-5 rounded-2xl bg-gradient-to-r from-green-500 to-emerald-600 text-white text-lg font-semibold shadow-lg hover:scale-105 active:scale-[0.98] transition-all"
-            onClick={() => setViewMode('standings')}
-          >
-            <Trophy size={22} />
-            Tabla de posiciones
-          </button>
+          ))}
         </div>
       </div>
     );
   }
 
-  // NUEVO: Botón para volver al selector (oculto en mundialito)
-  const SelectorBackButton = () => (
-    league.id !== 'mundialito' ? (
-      <div className="mb-4">
-        <button
-          className="inline-flex items-center gap-1 px-4 py-2 rounded-full bg-white/90 hover:bg-white text-slate-700 text-sm font-semibold shadow border border-slate-200 active:scale-95 transition"
-          onClick={() => { setViewMode('init'); window.scrollTo({ top: 0 }); }}
-        >
-          <ArrowLeft size={16} /> Volver
-        </button>
-      </div>
-    ) : null
-  );
-
-  // NUEVO: Vista de todos los fixtures de la liga
+  // Fixture de la liga
   if (viewMode === 'fixture') {
-    // Usar sortedFixtures para la vista pública
     const leagueFixtures = sortedFixtures.filter(f => f.leagueId === leagueId);
-
-    // Obtener todas las fechas únicas y ordenarlas
     const uniqueDates = Array.from(new Set(leagueFixtures.map(f => f.matchDate)))
       .sort((a, b) => new Date(a).getTime() - new Date(b).getTime());
+    const nombreEquipo = (id: string) => teams.find(t => t.id === id)?.name || 'Equipo ' + id;
 
     return (
-      <div className="min-h-[60vh] px-4 sm:px-0 py-2 sm:py-6">
-        <div className="w-full max-w-2xl mx-auto">
-          <SelectorBackButton />
-          <h2 className="text-2xl sm:text-3xl font-bold mb-6 text-center text-primary-800">Fixture · {league.name}</h2>
+      <div className="max-w-3xl mx-auto min-h-[65vh]">
+        <Banda titulo="Fixture" />
+        <div className="px-3 sm:px-0 mt-4 sm:mt-6">
           {leagueFixtures.length === 0 ? (
-            <div className="text-center py-12 px-4 text-gray-500 bg-white rounded-2xl shadow">
-              <ClipboardList className="mx-auto mb-3 w-10 h-10 text-gray-300" />
+            <div className="text-center py-14 px-4 text-slate-500 bg-white rounded-2xl border border-slate-200/70">
+              <CalendarDays className="mx-auto mb-3 w-10 h-10 text-slate-300" />
               Todavía no hay fixtures cargados para esta liga.
             </div>
           ) : (
-            <div className="space-y-12">
+            <div className="space-y-8">
               {uniqueDates.map(dateKey => {
-                // Para cada fecha, obtener los fixtures y ordenarlos por zona de menor a mayor
                 const fixturesForDate = leagueFixtures
                   .filter(f => f.matchDate === dateKey)
-                  .sort((a, b) => {
-                    const textA = a.texto_central || '';
-                    const textB = b.texto_central || '';
-                    return extractFirstZoneNumber(textA) - extractFirstZoneNumber(textB);
-                  });
-
+                  .sort((a, b) => extractFirstZoneNumber(a.texto_central || '') - extractFirstZoneNumber(b.texto_central || ''));
                 return (
-                  <div key={dateKey} className="space-y-6">
-                    {/* Header de fecha */}
-                    <div className="text-center">
-                      <h3 className="text-2xl font-bold text-gray-800 mb-2">
+                  <section key={dateKey}>
+                    <div className="flex items-baseline justify-between px-1 mb-3">
+                      <h2 className="font-display text-2xl font-extrabold uppercase text-navy-900 tracking-wide">
                         {fixturesForDate[0]?.date || 'Fecha'}
-                      </h3>
-                      <p className="text-lg text-gray-600">
-                        {formatShortDate(dateKey)}
-                      </p>
+                      </h2>
+                      <span className="text-sm text-slate-500">{formatShortDate(dateKey)}</span>
                     </div>
-                    {/* Fixtures de esta fecha, ordenados por zona */}
-                    <div className="space-y-6">
+                    <div className="space-y-3">
                       {fixturesForDate.map((fixture) => (
-                        <div key={fixture.id} className="bg-white rounded-2xl shadow-xl border border-gray-100 overflow-hidden">
-                          {/* Header con zona */}
-                          <div className="bg-gradient-to-r from-indigo-600 to-blue-500 p-3 rounded-t-2xl flex flex-col items-center justify-center sm:flex-row sm:items-center sm:justify-between text-center sm:text-left">
-                            <div className="flex flex-col items-center sm:items-start w-full">
-                              <div className="flex items-center justify-center mb-1 sm:mb-0">
-                                <svg className="w-5 h-5 text-blue-100 mr-2" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="4"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
-                                <h4 className="font-heading text-lg font-bold text-white text-center sm:text-left inline-block align-middle">
-                                  {fixture.texto_central || 'Zona'}
-                                </h4>
-                              </div>
-                            </div>
+                        <div key={fixture.id} className="bg-white rounded-2xl overflow-hidden shadow-[0_1px_2px_rgba(15,23,42,.06),0_8px_24px_rgba(15,23,42,.05)]">
+                          <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-b border-slate-100">
+                            <h3 className="font-sans font-bold text-slate-900 text-base tracking-normal">{fixture.texto_central || 'Zona'}</h3>
                             {fixture.leyenda && (
-                              <div className="mt-2 sm:mt-0 px-3 py-1 bg-white/20 rounded-full border border-white/30 flex items-center justify-center space-x-2 shadow mx-auto sm:mx-0">
-                                <Newspaper className="w-4 h-4 text-white" />
-                                <span className="text-white text-xs font-semibold text-center">{fixture.leyenda}</span>
-                              </div>
+                              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-navy-700 bg-navy-50 px-2.5 py-1 rounded-full">
+                                <Newspaper size={13} /> {fixture.leyenda}
+                              </span>
                             )}
                           </div>
-                          
-                          {/* Partidos */}
-                          <div className="p-3 bg-white">
-                            {fixture.matches.length === 0 ? (
-                              <div className="text-center py-6 text-blue-400 text-base font-semibold bg-blue-50 rounded-xl shadow-inner">
-                                <ClipboardList className="mx-auto mb-2 w-7 h-7 text-blue-300" />
-                                No hay partidos para este fixture.
-                              </div>
-                            ) : (
-                              <div className="grid gap-2">
-                                {fixture.matches.map((match, idx) => (
-                                  <div key={match.id || idx} className="bg-gradient-to-r from-indigo-50 to-blue-50 rounded-xl shadow hover:shadow-lg transition-shadow p-2 group">
-                                    <div className="grid grid-cols-12 items-center w-full">
-                                      <div className="flex items-center justify-center col-span-1">
-                                        <div className="flex items-center justify-center w-7 h-7 rounded-full bg-indigo-200 text-indigo-700 font-bold text-xs shadow-inner">
-                                          {idx + 1}
-                                        </div>
-                                      </div>
-                                      <span className="font-medium text-gray-800 text-sm text-left col-span-4 truncate">
-                                        {(teams.find(t => t.id === match.homeTeamId)?.name) || 'Equipo ' + match.homeTeamId}
-                                      </span>
-                                      <span className="col-span-2 text-indigo-500 font-bold text-base text-center group-hover:scale-110 transition-transform">VS</span>
-                                      <span className="font-medium text-gray-800 text-sm text-right col-span-5 truncate">
-                                        {(teams.find(t => t.id === match.awayTeamId)?.name) || 'Equipo ' + match.awayTeamId}
-                                      </span>
-                                    </div>
-                                  </div>
-                                ))}
-                              </div>
-                            )}
-                            {/* Footer informativo */}
-                            <div className="mt-4 text-center text-xs text-gray-400 border-t pt-2">
-                              Los horarios de los partidos pueden estar sujetos a cambios. Consulta siempre la información oficial.
-                            </div>
-                          </div>
+                          {fixture.matches.length === 0 ? (
+                            <p className="text-center py-6 text-slate-400 text-sm">No hay partidos para este fixture.</p>
+                          ) : (
+                            <ul className="divide-y divide-slate-100">
+                              {fixture.matches.map((match, idx) => (
+                                <li key={match.id || idx} className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 px-4 py-3 text-sm">
+                                  <span className="font-semibold text-slate-900 truncate">{nombreEquipo(match.homeTeamId)}</span>
+                                  <span className="text-[11px] font-bold text-slate-400 bg-slate-100 rounded-md px-2 py-0.5">VS</span>
+                                  <span className="font-semibold text-slate-900 truncate text-right">{nombreEquipo(match.awayTeamId)}</span>
+                                </li>
+                              ))}
+                            </ul>
+                          )}
                         </div>
                       ))}
                     </div>
-                  </div>
+                  </section>
                 );
               })}
+              <p className="text-center text-xs text-slate-400 pb-2">
+                Los horarios pueden cambiar. Consultá siempre la información oficial de tu escuela.
+              </p>
             </div>
           )}
         </div>
@@ -370,162 +318,89 @@ const LeaguePage: React.FC = () => {
     );
   }
 
-  // NUEVO: Vista de tabla de posiciones (igual que antes, pero con botón de volver)
-  if (viewMode === 'standings') {
-    const standingsBlock = selectedCategoryId && selectedZoneId ? (
-      <div ref={standingsRef} className="md:col-span-3 scroll-mt-4">
-        <PublicStandingsTable
-          leagueId={league.id}
-          zoneId={selectedZoneId}
-          categoryId={selectedCategoryId}
-        />
-      </div>
-    ) : null;
-
-    return (
-      <div className="max-w-5xl mx-auto px-4 sm:px-0 py-2 sm:py-6">
-        <SelectorBackButton />
-        {/* League header */}
-        <header className="flex items-center gap-3 pb-4 border-b border-slate-200">
-          <div className="w-12 h-12 flex-shrink-0 rounded-full bg-white shadow overflow-hidden flex items-center justify-center">
-            {leagueLogo ? (
-              <img src={leagueLogo} alt={league.name} className="w-full h-full object-cover scale-110" />
-            ) : (
-              getLeagueIcon()
-            )}
-          </div>
-          <div className="min-w-0">
-            <h1 className="text-xl sm:text-2xl font-bold leading-tight">{league.name}</h1>
-            <p className="text-slate-500 text-sm">
-              {league.description || (ligaParticipando ? 'Elegí una zona y una categoría' : 'Elegí una categoría')}
-            </p>
-          </div>
-        </header>
-        {/* Zonas / categorías. La tabla aparece justo debajo de la elegida */}
-        <div
-          className="grid grid-cols-1 md:grid-cols-3 gap-3 sm:gap-4 my-4 sm:my-6"
-          onClickCapture={(e) => {
-            if ((e.target as HTMLElement).closest('[data-pick]')) pendingScrollRef.current = true;
-          }}
-        >
-          {ligaParticipando
-            ? sortedZones.map((zone) => (
-                <React.Fragment key={zone.id}>
-                  <ZonePanel
-                    zone={zone}
-                    isSelected={zone.id === selectedZoneId}
-                    onSelect={(zoneId, categoryId) => {
-                      setSelectedZoneId(zoneId);
-                      setSelectedCategoryId(categoryId);
-                    }}
-                  />
-                  {zone.id === selectedZoneId && standingsBlock}
-                </React.Fragment>
-              ))
-            : sortedCategories.map((category) => (
-                <React.Fragment key={category.id}>
-                  <CategoryPanel
-                    category={category}
-                    isSelected={category.id === selectedCategoryId}
-                    onSelect={(categoryId, zoneId) => {
-                      setSelectedCategoryId(categoryId);
-                      setSelectedZoneId(zoneId);
-                    }}
-                  />
-                  {category.id === selectedCategoryId && standingsBlock}
-                </React.Fragment>
-              ))}
-        </div>
-        {!selectedCategoryId || !selectedZoneId ? (
-          <div className="text-center py-12 text-gray-500">
-            {ligaParticipando
-              ? 'Seleccioná una zona y categoría para ver la información'
-              : 'Seleccioná una categoría y zona para ver la información'}
-          </div>
-        ) : null}
-      </div>
+  // Tabla de posiciones
+  const chipCls = (activo: boolean) =>
+    cn(
+      'px-4 py-2 rounded-full text-sm font-semibold whitespace-nowrap transition-colors flex-shrink-0',
+      activo ? 'bg-navy-900 text-white sm:border sm:border-navy-900' : 'bg-slate-100 text-slate-700 hover:bg-slate-200 sm:bg-white sm:border sm:border-slate-200 sm:hover:border-slate-300'
     );
-  }
-  
-  return (
-    <div className="space-y-6">
-      {/* League header */}
-      <header className="flex items-center space-x-4 pb-4 border-b">
-        <div className="w-12 h-12 rounded-full bg-white shadow flex items-center justify-center">
-          {getLeagueIcon()}
-        </div>
-        <div>
-          <h1 className="text-2xl font-bold">{league.name}</h1>
-          <p className="text-gray-600">{league.description}</p>
-        </div>
-      </header>
+  const porId = (a: { id: string }, b: { id: string }) => Number(a.id) - Number(b.id);
 
-      {/* Categories/Zones */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        {ligaParticipando ? (
-          sortedZones.map((zone) => (
-            <ZonePanel
-              key={zone.id}
-              zone={zone}
-              isSelected={zone.id === selectedZoneId}
-              onSelect={(zoneId, categoryId) => {
-                setSelectedZoneId(zoneId);
-                setSelectedCategoryId(categoryId);
-              }}
-            />
-          ))
-        ) : (
-          // Para otras ligas: mostrar CategoryPanels (lógica existente)
-          sortedCategories.map((category) => (
-            <CategoryPanel
-              key={category.id}
-              category={category}
-              isSelected={category.id === selectedCategoryId}
-              onSelect={(categoryId, zoneId) => {
-                setSelectedCategoryId(categoryId);
-                setSelectedZoneId(zoneId);
-              }}
-            />
-          ))
+  const categoriasDeZona = selectedZoneId ? [...getCategoriesByZone(selectedZoneId)].sort(porId) : [];
+  const zonasDeCategoria = selectedCategoryId
+    ? zones.filter(z => String(z.categoryId) === String(selectedCategoryId) && String(z.leagueId) === String(leagueId))
+    : [];
+  const categoriaActual = allCategories.find(c => c.id === selectedCategoryId);
+
+  const elegirZona = (zoneId: string) => {
+    setSelectedZoneId(zoneId);
+    const cats = [...getCategoriesByZone(zoneId)].sort(porId);
+    setSelectedCategoryId(cats[0]?.id || null);
+  };
+
+  return (
+    <div className="max-w-3xl mx-auto">
+      <Banda titulo="Posiciones">
+        {ligaParticipando && sortedZones.length > 0 && (
+          <label className="relative block mt-4">
+            <span className="absolute left-4 top-2 text-[10px] font-bold uppercase tracking-widest text-navy-300 pointer-events-none">Zona</span>
+            <select
+              value={selectedZoneId || ''}
+              onChange={(e) => elegirZona(e.target.value)}
+              className="w-full appearance-none bg-white/10 hover:bg-white/[0.14] border border-white/20 rounded-xl pl-4 pr-10 pt-6 pb-2.5 text-base font-semibold text-white focus:outline-none focus:ring-2 focus:ring-green-400"
+            >
+              {sortedZones.map(z => (
+                <option key={z.id} value={z.id} className="text-slate-900">{z.name}</option>
+              ))}
+            </select>
+            <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 text-white pointer-events-none" size={20} />
+          </label>
+        )}
+      </Banda>
+
+      {/* Chips de categoría (y de zona si la categoría tiene varias) */}
+      <div className="bg-white sm:bg-transparent border-b border-slate-200 sm:border-0">
+        <div className="chips-scroll flex gap-2 px-4 sm:px-0 py-3 sm:pt-5 sm:flex-wrap [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          {(ligaParticipando ? categoriasDeZona : sortedCategories).map(cat => (
+            <button key={cat.id} onClick={() => setSelectedCategoryId(cat.id)} className={chipCls(cat.id === selectedCategoryId)}>
+              {cat.name.trim()}
+            </button>
+          ))}
+        </div>
+        {!ligaParticipando && zonasDeCategoria.length > 1 && (
+          <div className="chips-scroll flex gap-2 px-4 sm:px-0 pb-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            {zonasDeCategoria.map(z => (
+              <button
+                key={z.id}
+                onClick={() => setSelectedZoneId(z.id)}
+                className={cn(
+                  'px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap border transition-colors',
+                  z.id === selectedZoneId ? 'border-navy-900 text-navy-900 bg-navy-50' : 'border-slate-200 text-slate-600'
+                )}
+              >
+                {z.name}
+              </button>
+            ))}
+          </div>
         )}
       </div>
-      
-      {/* Tabs */}
-      <div className="border-b">
-        <nav className="flex overflow-x-auto scrollbar-hide">
-          <button
-            className={cn(
-              "py-3 px-4 sm:px-6 font-medium text-xs sm:text-sm focus:outline-none whitespace-nowrap flex items-center space-x-1 sm:space-x-2 min-w-0 flex-shrink-0",
-              activeTab === 'fixtures'
-                ? "border-b-2 border-primary-600 text-primary-700"
-                : "text-gray-500 hover:text-gray-700"
-            )}
-            onClick={() => setActiveTab('fixtures')}
-          >
-            <ClipboardList size={16} className="sm:w-[18px] sm:h-[18px]" />
-            <span className="hidden sm:inline">Fixture</span>
-            <span className="sm:hidden">Fix</span>
-          </button>
-          
-          <button
-            className={cn(
-              "py-3 px-4 sm:px-6 font-medium text-xs sm:text-sm focus:outline-none whitespace-nowrap flex items-center space-x-1 sm:space-x-2 min-w-0 flex-shrink-0",
-              activeTab === 'standings'
-                ? "border-b-2 border-primary-600 text-primary-700"
-                : "text-gray-500 hover:text-gray-700"
-            )}
-            onClick={() => setActiveTab('standings')}
-          >
-            <Trophy size={16} className="sm:w-[18px] sm:h-[18px]" />
-            <span className="hidden sm:inline">Tabla de Posiciones</span>
-            <span className="sm:hidden">Pos</span>
-          </button>
-        </nav>
-      </div>
-      
-      {/* Content */}
-      <div className="bg-white shadow rounded-lg p-6">
-        {/* Eliminar cualquier referencia a renderContent (ya no se usa) */}
+
+      <div className="px-3 sm:px-0 mt-3 sm:mt-2">
+        {selectedCategoryId && selectedZoneId ? (
+          <PublicStandingsTable
+            leagueId={league.id}
+            zoneId={selectedZoneId}
+            categoryId={selectedCategoryId}
+            title={categoriaActual?.name}
+          />
+        ) : (
+          <div className="text-center py-12 text-slate-500 bg-white rounded-2xl">
+            {sortedZones.length === 0 && categories.length === 0
+              ? 'Todavía no hay posiciones cargadas para esta liga.'
+              : 'Elegí una categoría para ver la tabla.'}
+          </div>
+        )}
+        <p className="text-center text-xs text-slate-400 mt-4 mb-2">Las posiciones se actualizan después de cada fecha.</p>
       </div>
     </div>
   );

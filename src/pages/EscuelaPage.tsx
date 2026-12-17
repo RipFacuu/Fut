@@ -18,7 +18,7 @@ import CarnetModal from '../components/CarnetModal';
 import { DatosCarnet, descargarCarnetsPdf, generarFrenteCarnet } from '../utils/carnet';
 
 const inputCls =
-  'w-full border border-gray-300 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500';
+  'w-full bg-white border border-slate-300 rounded-xl px-3.5 py-3 text-[15px] text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-navy-500 focus:ring-2 focus:ring-navy-100';
 
 const ESTADOS: { key: EstadoJugador | 'todos'; label: string }[] = [
   { key: 'pendiente', label: 'Pendientes' },
@@ -59,12 +59,14 @@ const LoginEscuela: React.FC<{ onLogin: (s: EscuelaSession) => void }> = ({ onLo
   };
 
   return (
-    <div className="container mx-auto px-4 py-12 max-w-sm">
-      <form onSubmit={enviar} className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 space-y-4">
-        <div className="text-center">
-          <School className="mx-auto text-primary-600 mb-2" size={36} />
-          <h1 className="text-xl font-bold">Acceso escuelas</h1>
-          <p className="text-sm text-gray-500">Ingresá con el usuario que te dio la liga.</p>
+    <div className="container mx-auto px-4 py-10 sm:py-16 max-w-sm min-h-[65vh]">
+      <form onSubmit={enviar} className="bg-white rounded-2xl p-6 space-y-4 shadow-[0_1px_2px_rgba(15,23,42,.06),0_12px_32px_rgba(15,23,42,.08)]">
+        <div className="text-center mb-2">
+          <div className="mx-auto w-14 h-14 rounded-2xl bg-navy-900 text-green-400 flex items-center justify-center mb-3">
+            <School size={28} />
+          </div>
+          <h1 className="font-display text-3xl font-extrabold uppercase text-navy-900 tracking-wide leading-none">Acceso escuelas</h1>
+          <p className="text-sm text-slate-500 mt-2">Ingresá con el usuario que te dio la liga.</p>
         </div>
         <input
           className={inputCls}
@@ -85,7 +87,7 @@ const LoginEscuela: React.FC<{ onLogin: (s: EscuelaSession) => void }> = ({ onLo
         {error && <div className="p-3 rounded-lg bg-red-50 text-red-700 text-sm">{error}</div>}
         <button
           disabled={cargando}
-          className="w-full bg-primary-600 hover:bg-primary-700 text-white font-semibold py-2.5 rounded-xl disabled:opacity-50"
+          className="w-full bg-navy-900 hover:bg-navy-800 text-white font-bold py-3.5 rounded-xl disabled:opacity-50 transition-colors"
         >
           {cargando ? 'Ingresando…' : 'Ingresar'}
         </button>
@@ -267,17 +269,17 @@ const PanelEscuela: React.FC<{ session: EscuelaSession; onSalir: () => void }> =
   };
 
   return (
-    <div className="container mx-auto px-4 py-6 max-w-5xl">
-      <div className="flex flex-wrap items-center gap-3 mb-5">
-        <div>
-          <p className="text-sm text-gray-500">Lista de buena fe</p>
-          <h1 className="text-2xl font-bold">{session.nombre}</h1>
+    <div className="max-w-5xl mx-auto">
+      <div className="-mt-4 sm:mt-0 bg-navy-900 text-white sm:rounded-2xl px-4 sm:px-6 py-5 mb-4 flex flex-wrap items-center gap-3">
+        <div className="min-w-0">
+          <p className="text-[11px] font-bold tracking-[0.18em] uppercase text-green-400">Lista de buena fe</p>
+          <h1 className="font-display text-3xl sm:text-4xl font-extrabold uppercase text-white leading-none mt-1 tracking-wide">{session.nombre}</h1>
         </div>
-        <div className="ml-auto flex flex-wrap gap-2">
+        <div className="w-full sm:w-auto sm:ml-auto flex flex-wrap gap-2">
           <button
             onClick={imprimirAprobados}
             disabled={!!imprimiendo || !jugadores.some((j) => j.estado === 'aprobado')}
-            className="flex items-center gap-1.5 px-3 py-2 text-sm rounded-lg bg-green-600 text-white disabled:opacity-50"
+            className="flex items-center gap-1.5 px-3.5 py-2 text-sm font-bold rounded-lg bg-green-500 hover:bg-green-400 text-green-950 disabled:opacity-50"
           >
             {imprimiendo ? <Loader2 size={16} className="animate-spin" /> : <Printer size={16} />}
             {imprimiendo ?? 'Imprimir carnets aprobados'}
@@ -285,24 +287,25 @@ const PanelEscuela: React.FC<{ session: EscuelaSession; onSalir: () => void }> =
           <button
             onClick={exportar}
             disabled={jugadores.length === 0}
-            className="flex items-center gap-1.5 px-3 py-2 text-sm rounded-lg border bg-white disabled:opacity-50"
+            className="flex items-center gap-1.5 px-3 py-2 text-sm font-semibold rounded-lg bg-white/10 hover:bg-white/15 text-white disabled:opacity-50"
           >
             <Download size={16} /> Excel
           </button>
-          <button onClick={onSalir} className="flex items-center gap-1.5 px-3 py-2 text-sm rounded-lg border bg-white">
+          <button onClick={onSalir} className="flex items-center gap-1.5 px-3 py-2 text-sm font-semibold rounded-lg bg-white/10 hover:bg-white/15 text-white">
             <LogOut size={16} /> Salir
           </button>
         </div>
       </div>
 
-      <div className="flex flex-wrap gap-2 mb-3">
+      <div className="px-3 sm:px-0">
+      <div className="chips-scroll flex gap-2 mb-3">
         {ESTADOS.map((e) => (
           <button
             key={e.key}
             onClick={() => setFiltro(e.key)}
             className={cn(
-              'px-3 py-1.5 rounded-full text-sm font-medium border',
-              filtro === e.key ? 'bg-primary-600 text-white border-primary-600' : 'bg-white text-gray-700 border-gray-300'
+              'px-3.5 py-2 rounded-full text-sm font-semibold border whitespace-nowrap flex-shrink-0',
+              filtro === e.key ? 'bg-navy-900 text-white border-navy-900' : 'bg-white text-slate-700 border-slate-200'
             )}
           >
             {e.label} ({conteo[e.key]})
@@ -364,7 +367,7 @@ const PanelEscuela: React.FC<{ session: EscuelaSession; onSalir: () => void }> =
                   <p className="text-sm text-gray-500 flex items-center gap-1">
                     <Phone size={13} /> {j.tutor_nombre} ·{' '}
                     <a
-                      className="text-primary-700 hover:underline"
+                      className="text-navy-800 font-medium hover:underline"
                       href={`https://wa.me/${j.tutor_telefono.replace(/\D/g, '')}`}
                       target="_blank"
                       rel="noreferrer"
@@ -387,7 +390,7 @@ const PanelEscuela: React.FC<{ session: EscuelaSession; onSalir: () => void }> =
                         pendiente: j.estado !== 'aprobado',
                       })
                     }
-                    className="flex items-center gap-1 px-2.5 py-1 rounded-lg border text-xs font-medium text-primary-700"
+                    className="flex items-center gap-1 px-2.5 py-1 rounded-lg border text-xs font-medium text-navy-800 border-slate-200"
                   >
                     <CreditCard size={14} /> Carnet
                   </button>
@@ -445,6 +448,7 @@ const PanelEscuela: React.FC<{ session: EscuelaSession; onSalir: () => void }> =
           ))}
         </div>
       )}
+      </div>
     </div>
   );
 };

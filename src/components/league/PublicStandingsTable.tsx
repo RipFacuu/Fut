@@ -6,20 +6,17 @@ interface PublicStandingsTableProps {
   leagueId: string;
   zoneId: string;
   categoryId: string;
+  title?: string;
 }
 
 type StandingWithNombre = Standing & { equipo_nombre?: string };
 
-const medalIcons = [
-  <svg key="gold" xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="lucide lucide-trophy text-yellow-500"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"></path><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"></path><path d="M4 22h16"></path><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"></path><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"></path><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"></path></svg>,
-  <svg key="silver" xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="lucide lucide-medal text-gray-400"><path d="M7.21 15 2.66 7.14a2 2 0 0 1 .13-2.2L4.4 2.8A2 2 0 0 1 6 2h12a2 2 0 0 1 1.6.8l1.6 2.14a2 2 0 0 1 .14 2.2L16.79 15"></path><path d="M11 12 5.12 2.2"></path><path d="m13 12 5.88-9.8"></path><path d="M8 7h8"></path><circle cx="12" cy="17" r="5"></circle><path d="M12 18v-2h-.5"></path></svg>,
-  <svg key="bronze" xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="lucide lucide-award text-amber-700"><circle cx="12" cy="8" r="6"></circle><path d="M15.477 12.89 17 22l-5-3-5 3 1.523-9.11"></path></svg>
-];
 
-const PublicStandingsTable: React.FC<PublicStandingsTableProps> = ({ leagueId, zoneId, categoryId }) => {
+const PublicStandingsTable: React.FC<PublicStandingsTableProps> = ({ leagueId, zoneId, categoryId, title }) => {
   const { teams, zones } = useLeague();
   const [standings, setStandings] = useState<StandingWithNombre[]>([]);
   const [legend, setLegend] = useState('');
+  const [cargando, setCargando] = useState(true);
 
   useEffect(() => {
     if (!zoneId || !categoryId) {
@@ -42,6 +39,7 @@ const PublicStandingsTable: React.FC<PublicStandingsTableProps> = ({ leagueId, z
     }
     // Aquí deberías usar tu función real para obtener standings
     // Simulación:
+    setCargando(true);
     import('../../lib/supabase').then(({ obtenerPosicionesPorZonaYCategoria }) => {
       obtenerPosicionesPorZonaYCategoria(zoneId, categoryId)
         .then(data => {
@@ -117,7 +115,8 @@ const PublicStandingsTable: React.FC<PublicStandingsTableProps> = ({ leagueId, z
         .catch((err) => {
           console.error('Error al cargar tabla de posiciones:', err);
           setStandings([]);
-        });
+        })
+        .finally(() => setCargando(false));
     });
   }, [zoneId, categoryId, leagueId, teams, zones]);
 
@@ -177,101 +176,78 @@ const PublicStandingsTable: React.FC<PublicStandingsTableProps> = ({ leagueId, z
   const uniqueStandings = Array.from(uniqueStandingsMap.values());
   console.log('Standings únicos:', uniqueStandings);
 
+  const nombreEquipo = (standing: StandingWithNombre) =>
+    teams.find((t) => t.id === standing.teamId)?.name ||
+    (standing.equipo_nombre && standing.equipo_nombre.trim() !== '' ? standing.equipo_nombre : standing.teamId);
+
   return (
-    <div className="bg-white shadow rounded-2xl p-4 sm:p-6">
-      <div className="standings-container">
-        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-4 space-y-2 sm:space-y-0 sm:space-x-2">
-          <div>
-            <h3 className="text-lg font-semibold">Tabla de Posiciones</h3>
-            {legend && (
-              <div className="mt-2 p-2 bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-200 rounded-lg flex items-center space-x-2">
-                <span className="text-sm font-medium text-blue-800">{legend}</span>
-              </div>
-            )}
-          </div>
-          <div className="flex flex-col sm:flex-row space-y-2 sm:space-y-0 sm:space-x-2 w-full sm:w-auto">
-            {/* Botones Importar/Exportar CSV ocultos en la vista pública */}
-          </div>
+    <div className="bg-white rounded-2xl overflow-hidden shadow-[0_1px_2px_rgba(15,23,42,.06),0_8px_24px_rgba(15,23,42,.06)]">
+      <div className="flex items-center justify-between gap-3 px-4 sm:px-5 py-3.5 border-b border-slate-100">
+        <h3 className="font-sans text-base sm:text-lg font-bold text-slate-900 tracking-normal">
+          {title ? `Categoría ${title.trim()}` : 'Tabla de posiciones'}
+        </h3>
+        {legend && (
+          <span className="text-[11px] sm:text-xs font-bold uppercase tracking-wide text-green-800 bg-green-100 px-2.5 py-1 rounded-full text-right">
+            {legend}
+          </span>
+        )}
+      </div>
+
+      {cargando && uniqueStandings.length === 0 ? (
+        <div className="p-4 space-y-3">
+          {[0, 1, 2, 3, 4].map((i) => (
+            <div key={i} className="h-9 rounded-lg bg-slate-100 animate-pulse" />
+          ))}
         </div>
-        {/* Tabla tradicional para desktop */}
-        <div className="overflow-x-auto rounded-lg shadow hidden md:block">
-          <table className="min-w-full divide-y divide-gray-200">
-            <thead className="bg-gradient-to-r from-primary-600 to-primary-700">
-              <tr>
-                <th className="px-6 py-4 text-left text-xs font-medium text-white uppercase tracking-wider w-16">Pos</th>
-                <th className="px-6 py-4 text-left text-xs font-medium text-white uppercase tracking-wider">Equipo</th>
-                <th className="px-6 py-4 text-center text-xs font-medium text-white uppercase tracking-wider w-20">PJ</th>
-                <th className="px-6 py-4 text-center text-xs font-medium text-white uppercase tracking-wider w-20">PTS</th>
-              </tr>
-            </thead>
-            <tbody className="bg-white divide-y divide-gray-200">
-              {uniqueStandings.length === 0 ? (
-                <tr>
-                  <td colSpan={4} className="px-6 py-8 text-center text-gray-500">
-                    No hay equipos en esta zona y categoría. Agrega el primer equipo para comenzar.
+      ) : uniqueStandings.length === 0 ? (
+        <p className="px-5 py-10 text-center text-slate-500 text-sm">
+          Todavía no hay posiciones cargadas para esta categoría.
+        </p>
+      ) : (
+        <table className="w-full">
+          <thead>
+            <tr className="bg-slate-50 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+              <th className="pl-4 sm:pl-5 pr-2 py-2.5 text-left w-12">#</th>
+              <th className="px-2 py-2.5 text-left">Equipo</th>
+              <th className="px-2 py-2.5 text-center w-12 sm:w-20">PJ</th>
+              <th className="pl-2 pr-4 sm:pr-5 py-2.5 text-center w-14 sm:w-20">Pts</th>
+            </tr>
+          </thead>
+          <tbody>
+            {uniqueStandings.map((standing, index) => {
+              const podio = index < 3;
+              return (
+                <tr key={standing.id} className="border-t border-slate-100 hover:bg-slate-50/70 transition-colors">
+                  <td className="pl-4 sm:pl-5 pr-2 py-3">
+                    <span
+                      className={
+                        'inline-flex w-7 h-7 rounded-lg items-center justify-center text-[13px] font-bold ' +
+                        (podio ? 'bg-green-500 text-white' : 'bg-slate-100 text-slate-600')
+                      }
+                    >
+                      {index + 1}
+                    </span>
+                  </td>
+                  <td className="px-2 py-3 font-semibold text-slate-900 text-[15px] leading-tight">{nombreEquipo(standing)}</td>
+                  <td className="px-2 py-3 text-center text-slate-500 tabular-nums">{standing.pj}</td>
+                  <td className="pl-2 pr-4 sm:pr-5 py-3 text-center font-display text-xl font-extrabold text-navy-900 tabular-nums">
+                    {standing.puntos}
                   </td>
                 </tr>
-              ) : (
-                uniqueStandings.map((standing, index) => {
-                  const team = teams.find(t => t.id === standing.teamId);
-                  return (
-                    <tr key={standing.id} className={
-                      index < 3 ? 'hover:bg-gray-50 transition-colors bg-green-50/30' :
-                      index >= uniqueStandings.length - 3 ? 'hover:bg-gray-50 transition-colors bg-red-50/30' :
-                      'hover:bg-gray-50 transition-colors'
-                    }>
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <div className="flex items-center space-x-2">
-                          <span className="font-bold text-lg">{index + 1}</span>
-                          {index < 3 && medalIcons[index]}
-                        </div>
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <span className="text-lg font-bold text-gray-900">{team?.name || standing.equipo_nombre || standing.teamId}</span>
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-700 text-center font-medium">{standing.pj}</td>
-                      <td className="px-6 py-4 whitespace-nowrap text-center"><span className="text-lg font-bold">{standing.puntos}</span></td>
-                    </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
+              );
+            })}
+          </tbody>
+        </table>
+      )}
+
+      {uniqueStandings.length > 0 && (
+        <div className="flex items-center gap-4 px-4 sm:px-5 py-2.5 border-t border-slate-100 text-[11px] text-slate-500">
+          <span className="inline-flex items-center gap-1.5">
+            <span className="w-2.5 h-2.5 rounded-[3px] bg-green-500" /> Podio
+          </span>
+          <span>PJ: partidos jugados</span>
         </div>
-        {/* Vista tipo lista para mobile */}
-        <div className="md:hidden space-y-3">
-          {uniqueStandings.map((standing, index) => {
-            const team = teams.find(t => t.id === standing.teamId);
-            return (
-              <div
-                key={standing.id}
-                className={
-                  'flex items-center justify-between rounded-lg p-3 border ' +
-                  (index < 3
-                    ? 'bg-green-50 border-green-200'
-                    : index >= uniqueStandings.length - 3
-                    ? 'bg-red-50 border-red-200'
-                    : 'bg-gray-50 border-gray-200')
-                }
-              >
-                <div className="flex items-center space-x-3">
-                  <div className="flex flex-col items-center">
-                    <span className="font-bold text-lg">{index + 1}</span>
-                    {index < 3 && <span>{medalIcons[index]}</span>}
-                  </div>
-                  <div>
-                    <div className="text-lg font-bold text-gray-900">{team?.name || (standing.equipo_nombre && standing.equipo_nombre.trim() !== '' ? standing.equipo_nombre : standing.teamId)}</div>
-                    <div className="flex space-x-2 mt-1">
-                      <span className="bg-gray-200 text-gray-700 px-2 py-0.5 rounded text-xs font-semibold">PJ: {standing.pj}</span>
-                      <span className="bg-blue-200 text-blue-800 px-2 py-0.5 rounded text-xs font-semibold">PTS: {standing.puntos}</span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </div>
+      )}
     </div>
   );
 };

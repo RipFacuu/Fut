@@ -1,127 +1,131 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
+import { ChevronRight, ClipboardList, Trophy, UserPlus } from 'lucide-react';
 import { useLeague } from '../contexts/LeagueContext';
-import { Trophy, Users, ClipboardList, ArrowRight } from 'lucide-react';
 import FlyerCarousel from '../components/FlyerCarousel';
-
-import { getLeagueDefaultLogo } from '../utils/leagueUtils';
+import { getLeagueDefaultLogo, isLigaParticipando } from '../utils/leagueUtils';
 import { getLeaguePathId } from '../utils/leagueSlug';
+
+const descripcionLiga = (name: string) => {
+  const n = name.toLowerCase();
+  if (n.includes('participando')) return 'Super Liga, Participando y Proyección';
+  if (n.includes('lifufe')) return 'Liga de fútbol femenino';
+  if (n.includes('mundialito')) return 'Torneo de verano';
+  if (n.includes('cup')) return 'Torneo';
+  return 'Fixture y posiciones';
+};
 
 const HomePage: React.FC = () => {
   const { leagues } = useLeague();
-  
-  // Ordenar: primero las conocidas, luego el resto por id ascendente
-  const knownOrder = ['1', '2', '3', 'liga_masculina', 'lifufe', 'mundialito'];
-  const orderedLeagues = [
-    ...knownOrder.map(id => leagues.find(l => l.id === id)).filter(Boolean),
-    ...leagues.filter(l => !knownOrder.includes(l.id)).sort((a, b) => {
-      const idA = isNaN(Number(a.id)) ? 999 : Number(a.id);
-      const idB = isNaN(Number(b.id)) ? 999 : Number(b.id);
-      return idA - idB;
-    })
-  ];
-
-  // Función para obtener la imagen de la liga
-  const getLeagueLogo = (league: any) => {
-    return league.logo || getLeagueDefaultLogo(league.id, league.name);
-  };
-  
-  const features = [
-    { icon: ClipboardList, title: 'Fixtures', text: 'Todos los partidos organizados por fecha.', color: 'from-primary-500 to-primary-600' },
-    { icon: Trophy, title: 'Posiciones', text: 'Tablas actualizadas de cada zona y categoría.', color: 'from-accent-500 to-accent-600' },
-    { icon: Users, title: 'Equipos', text: 'Información de los equipos de cada liga.', color: 'from-green-500 to-green-600' },
-  ];
+  const ordered = [...leagues].sort((a, b) => {
+    const idA = isNaN(Number(a.id)) ? 999 : Number(a.id);
+    const idB = isNaN(Number(b.id)) ? 999 : Number(b.id);
+    return idA - idB;
+  });
+  const principal = ordered.find((l) => isLigaParticipando(l.id, l.name)) || ordered[0];
 
   return (
-    <div className="space-y-10 sm:space-y-12 px-4 sm:px-0">
-      {/* Carrusel de Flyers */}
-      <section className="animate-fade-in max-w-5xl mx-auto">
-        <FlyerCarousel />
+    <div className="pb-12">
+      {/* Portada */}
+      <section className="relative overflow-hidden bg-gradient-to-br from-navy-900 via-navy-800 to-[#0f3d2a] text-white">
+        <div className="pointer-events-none absolute -right-24 -bottom-24 w-[420px] h-[420px] rounded-full border-[3px] border-white/[0.06]" />
+        <div className="pointer-events-none absolute -right-8 -bottom-8 w-[200px] h-[200px] rounded-full border-[3px] border-white/[0.06]" />
+        <div className="container mx-auto px-4 pt-10 pb-24 sm:pt-16 sm:pb-32 relative lg:flex lg:items-center lg:justify-between">
+          <img
+            src="/liga_participando.jpeg"
+            alt=""
+            className="hidden lg:block order-2 w-72 h-72 xl:w-80 xl:h-80 rounded-full ring-8 ring-white/10 shadow-2xl object-cover"
+          />
+          <div className="max-w-2xl">
+            <span className="inline-block text-[11px] sm:text-xs font-bold tracking-[0.18em] uppercase text-green-400 bg-green-400/10 px-3 py-1.5 rounded-full">
+              Temporada {new Date().getFullYear()}
+            </span>
+            <h1 className="font-display font-extrabold uppercase text-white text-[44px] leading-[0.95] sm:text-7xl mt-4 mb-4 tracking-tight">
+              Toda la liga,
+              <br />
+              en un solo lugar
+            </h1>
+            <p className="text-navy-200 text-base sm:text-lg max-w-lg">
+              Posiciones actualizadas, fixture e inscripción de jugadores de las escuelas de fútbol infantil.
+            </p>
+            <div className="flex flex-col sm:flex-row gap-3 mt-7 max-w-md">
+              {principal && (
+                <Link
+                  to={`/league/${getLeaguePathId(principal)}?ver=posiciones`}
+                  className="flex-1 inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl bg-green-500 hover:bg-green-400 text-green-950 font-bold transition-colors"
+                >
+                  <Trophy size={18} /> Ver posiciones
+                </Link>
+              )}
+              <Link
+                to="/inscripcion"
+                className="flex-1 inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/20 text-white font-semibold transition-colors"
+              >
+                <UserPlus size={18} /> Inscribir jugador
+              </Link>
+            </div>
+          </div>
+        </div>
       </section>
 
-      {/* Ligas */}
-      <section className="animate-fade-in max-w-5xl mx-auto">
-        <div className="text-center mb-6 sm:mb-10">
-          <h2 className="text-3xl md:text-5xl font-bold mb-2 sm:mb-4 gradient-text leading-[1.35] pb-1 sm:pb-3">
-            Nuestras Ligas
-          </h2>
-          <p className="text-base sm:text-xl text-slate-600 max-w-2xl mx-auto">
-            Elegí una liga para ver fixture y posiciones
-          </p>
-        </div>
-
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-6">
-          {orderedLeagues.map((league, index) => {
-            if (!league) return null;
-            const logoSrc = getLeagueLogo(league);
-
+      {/* Torneos */}
+      <section className="container mx-auto px-4 -mt-14 sm:-mt-20 relative">
+        <div className="grid gap-3 sm:gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {ordered.map((league) => {
+            const logo = (league as { logo?: string }).logo || getLeagueDefaultLogo(league.id, league.name);
             return (
               <Link
                 key={league.id}
                 to={`/league/${getLeaguePathId(league)}`}
-                className="card group animate-slide-up flex flex-col items-center text-center p-4 sm:p-6 active:scale-[0.98]"
-                style={{ animationDelay: `${index * 0.1}s` }}
+                className="group flex items-center gap-4 bg-white rounded-2xl p-3.5 sm:p-4 shadow-[0_1px_2px_rgba(15,23,42,.06),0_8px_24px_rgba(15,23,42,.06)] hover:shadow-[0_1px_2px_rgba(15,23,42,.08),0_12px_32px_rgba(15,23,42,.12)] transition-shadow"
               >
-                <div className="relative mb-3 sm:mb-4">
-                  <div className="absolute inset-0 bg-gradient-to-r from-primary-400 to-accent-400 rounded-full blur-lg opacity-40 group-hover:opacity-70 transition-opacity duration-300"></div>
-                  <div className="relative w-20 h-20 sm:w-24 sm:h-24 bg-gradient-to-br from-gray-100 to-gray-200 rounded-full flex items-center justify-center overflow-hidden border-2 border-white shadow">
-                    {logoSrc ? (
-                      <img
-                        src={logoSrc}
-                        alt={league.name}
-                        className="w-full h-full object-cover scale-110 group-hover:scale-125 transition-transform duration-300"
-                      />
-                    ) : (
-                      <Trophy className="text-gray-400" size={40} />
-                    )}
-                  </div>
+                <div className="w-14 h-14 rounded-full border border-slate-200 overflow-hidden flex-shrink-0 bg-amber-50 flex items-center justify-center">
+                  {logo ? (
+                    <img src={logo} alt="" className="w-full h-full object-cover" />
+                  ) : (
+                    <Trophy className="text-amber-500" size={26} />
+                  )}
                 </div>
-
-                <h3 className="text-sm sm:text-lg font-bold leading-tight mb-2 group-hover:text-primary-600 transition-colors duration-300 flex-grow flex items-center">
-                  {league.name}
-                </h3>
-
-                {league.description && (
-                  <p className="hidden sm:block text-slate-600 text-sm mb-3 leading-relaxed">
-                    {league.description}
-                  </p>
-                )}
-
-                <span className="inline-flex items-center text-xs sm:text-sm font-semibold text-primary-700">
-                  Ver liga
-                  <ArrowRight size={16} className="ml-1 group-hover:translate-x-1 transition-transform duration-300" />
-                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="font-bold text-slate-900 leading-tight">{league.name}</p>
+                  <p className="text-sm text-slate-500 mt-0.5 leading-snug">{descripcionLiga(league.name)}</p>
+                </div>
+                <ChevronRight className="text-slate-300 group-hover:text-navy-700 group-hover:translate-x-0.5 transition flex-shrink-0" size={20} />
               </Link>
             );
           })}
         </div>
       </section>
 
-      {/* Lo que ofrecemos */}
-      <section className="relative max-w-5xl mx-auto bg-gradient-to-br from-slate-50 to-blue-50 px-4 py-6 sm:p-12 rounded-3xl shadow-md">
-        <div className="absolute inset-0 bg-gradient-to-r from-primary-500/5 to-accent-500/5 rounded-3xl"></div>
+      {/* Flyers (si hay cargados) */}
+      <section className="container mx-auto px-4 mt-8 max-w-5xl empty:hidden">
+        <FlyerCarousel />
+      </section>
 
-        <div className="relative z-10">
-          <div className="text-center mb-6 sm:mb-10">
-            <h2 className="text-2xl md:text-5xl font-bold mb-2 sm:mb-4 gradient-text leading-[1.35]">
-              Lo que ofrecemos
-            </h2>
-            <p className="text-sm sm:text-xl text-slate-600 max-w-2xl mx-auto">
-              Toda la información que necesitás de tu liga
-            </p>
-          </div>
-
-          <div className="grid grid-cols-3 gap-3 sm:gap-8">
-            {features.map(({ icon: Icon, title, text, color }) => (
-              <div key={title} className="text-center">
-                <div className={`mx-auto w-12 h-12 sm:w-20 sm:h-20 mb-2 sm:mb-5 bg-gradient-to-br ${color} rounded-2xl flex items-center justify-center shadow-lg`}>
-                  <Icon className="text-white w-6 h-6 sm:w-8 sm:h-8" />
-                </div>
-                <h3 className="font-bold text-sm sm:text-xl mb-1 sm:mb-3 text-slate-800">{title}</h3>
-                <p className="text-slate-600 text-xs sm:text-base leading-snug sm:leading-relaxed">{text}</p>
-              </div>
-            ))}
-          </div>
+      {/* Accesos */}
+      <section className="container mx-auto px-4 mt-10">
+        <h2 className="text-xs font-bold uppercase tracking-[0.15em] text-slate-500 mb-3 font-sans">Para las escuelas y familias</h2>
+        <div className="grid gap-3 sm:grid-cols-3">
+          {[
+            { to: '/inscripcion', icon: UserPlus, title: 'Lista de buena fe', text: 'Inscribí a tu hijo o hija en su escuela con una foto del DNI.' },
+            { to: '/escuela', icon: ClipboardList, title: 'Acceso escuelas', text: 'Aprobá inscripciones, controlá cuotas y descargá los carnets.' },
+            principal && { to: `/league/${getLeaguePathId(principal)}?ver=posiciones`, icon: Trophy, title: 'Tablas de posiciones', text: 'Todas las zonas y categorías, actualizadas después de cada fecha.' },
+          ]
+            .filter(Boolean)
+            .map((item) => {
+              const { to, icon: Icon, title, text } = item as { to: string; icon: typeof Trophy; title: string; text: string };
+              return (
+                <Link key={title} to={to} className="flex gap-4 bg-white rounded-2xl p-4 border border-slate-200/70 hover:border-navy-200 transition-colors">
+                  <div className="w-11 h-11 rounded-xl bg-navy-900 text-green-400 flex items-center justify-center flex-shrink-0">
+                    <Icon size={20} />
+                  </div>
+                  <div>
+                    <p className="font-bold text-slate-900">{title}</p>
+                    <p className="text-sm text-slate-500 mt-0.5 leading-snug">{text}</p>
+                  </div>
+                </Link>
+              );
+            })}
         </div>
       </section>
     </div>

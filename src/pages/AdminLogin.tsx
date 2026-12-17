@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
-import { Trophy, Eye, EyeOff, Lock, User, Sparkles } from 'lucide-react';
+import { Eye, EyeOff, Lock, User } from 'lucide-react';
 
 const AdminLogin: React.FC = () => {
   const [username, setUsername] = useState('');
@@ -33,43 +33,22 @@ const AdminLogin: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen relative bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-50 flex items-center justify-center p-4">
+    <div className="min-h-[70vh] relative flex items-center justify-center p-4">
       {/* Efectos de fondo */}
       <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent opacity-30"></div>
       
       {/* Partículas flotantes */}
       <div className="absolute inset-0 overflow-hidden">
-        <div className="absolute top-1/4 left-1/4 w-2 h-2 bg-blue-400 rounded-full animate-pulse opacity-60"></div>
-        <div className="absolute top-1/3 right-1/3 w-1 h-1 bg-purple-400 rounded-full animate-pulse opacity-40"></div>
-        <div className="absolute bottom-1/4 left-1/3 w-1.5 h-1.5 bg-blue-300 rounded-full animate-pulse opacity-50"></div>
-        <div className="absolute top-1/2 right-1/4 w-1 h-1 bg-indigo-400 rounded-full animate-pulse opacity-30"></div>
       </div>
 
       <div className="relative z-10 w-full max-w-md">
         {/* Card de login */}
-        <div className="bg-white/80 backdrop-blur-sm rounded-3xl shadow-2xl border border-white/20 overflow-hidden">
+        <div className="bg-white rounded-2xl shadow-[0_1px_2px_rgba(15,23,42,.06),0_12px_32px_rgba(15,23,42,.1)] overflow-hidden">
           {/* Header del card */}
-          <div className="relative bg-gradient-to-r from-primary-600 via-accent-600 to-primary-700 p-8 text-center">
-            <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent opacity-50"></div>
-            <div className="relative z-10">
-              <div className="flex justify-center mb-4">
-                <div className="relative">
-                  <div className="absolute inset-0 bg-gradient-to-r from-yellow-400 to-orange-500 rounded-full blur-xl opacity-75 animate-pulse"></div>
-                  <Trophy size={48} className="relative text-white drop-shadow-lg" />
-                </div>
-              </div>
-              <h1 className="text-3xl font-bold text-white mb-2">
-                Panel Administrativo
-              </h1>
-              <p className="text-white/80 text-sm">
-                Accede a la gestión de ligas y equipos
-              </p>
-              <div className="flex justify-center mt-3 space-x-1">
-                <Sparkles size={12} className="text-yellow-300 animate-pulse" />
-                <Sparkles size={12} className="text-yellow-300 animate-pulse" />
-                <Sparkles size={12} className="text-yellow-300 animate-pulse" />
-              </div>
-            </div>
+          <div className="bg-navy-900 px-8 py-7 text-center">
+            <img src="/liga_participando.jpeg" alt="" className="mx-auto w-16 h-16 rounded-full ring-2 ring-white mb-3" />
+            <h1 className="font-display text-3xl font-extrabold uppercase text-white tracking-wide leading-none">Panel administrativo</h1>
+            <p className="text-navy-300 text-sm mt-2">Gestión de ligas, equipos y posiciones</p>
           </div>
 
           {/* Formulario */}
@@ -78,7 +57,7 @@ const AdminLogin: React.FC = () => {
               {/* Campo Usuario */}
               <div>
                 <label htmlFor="username" className="form-label flex items-center">
-                  <User size={16} className="mr-2 text-primary-600" />
+                  <User size={16} className="mr-2 text-navy-700" />
                   Usuario
                 </label>
                 <div className="relative">
@@ -100,7 +79,7 @@ const AdminLogin: React.FC = () => {
               {/* Campo Contraseña */}
               <div>
                 <label htmlFor="password" className="form-label flex items-center">
-                  <Lock size={16} className="mr-2 text-primary-600" />
+                  <Lock size={16} className="mr-2 text-navy-700" />
                   Contraseña
                 </label>
                 <div className="relative">
@@ -137,7 +116,7 @@ const AdminLogin: React.FC = () => {
               <button
                 type="submit"
                 disabled={isLoading}
-                className="w-full btn btn-primary text-lg py-4 relative overflow-hidden group"
+                className="w-full inline-flex items-center justify-center rounded-xl bg-navy-900 hover:bg-navy-800 text-white font-bold text-base py-3.5 transition-colors disabled:opacity-60 relative overflow-hidden group"
               >
                 <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/20 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
                 <span className="relative z-10 flex items-center justify-center">
@@ -161,7 +140,7 @@ const AdminLogin: React.FC = () => {
               <div className="text-center">
                 <a 
                   href="/" 
-                  className="text-primary-600 hover:text-primary-700 font-medium transition-colors duration-300 flex items-center justify-center group"
+                  className="text-navy-700 hover:text-primary-700 font-medium transition-colors duration-300 flex items-center justify-center group"
                 >
                   <span className="group-hover:translate-x-1 transition-transform duration-300">
                     ← Volver al inicio

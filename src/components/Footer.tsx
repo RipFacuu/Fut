@@ -1,109 +1,83 @@
 import React from 'react';
-import { Link, useLocation } from 'react-router-dom';
-import { Trophy, Facebook, Instagram } from 'lucide-react';
-import { useAuth } from '../contexts/AuthContext';
+import { Link } from 'react-router-dom';
+import { Facebook, Instagram, Phone } from 'lucide-react';
 import { useLeague } from '../contexts/LeagueContext';
-import { getLeaguePathId, slugifyLeagueName } from '../utils/leagueSlug';
+import { getLeaguePathId } from '../utils/leagueSlug';
 
 const Footer: React.FC = () => {
   const currentYear = new Date().getFullYear();
-  useAuth();
-  const location = useLocation();
   const { leagues } = useLeague();
   const sortedLeagues = [...leagues].sort((a, b) => Number(a.id) - Number(b.id));
-  
-  // Función para obtener el título de la liga según la ruta
-  const getLeagueTitle = () => {
-    const slug = location.pathname.startsWith('/league/') ? location.pathname.split('/')[2] : '';
-    const current = leagues.find(l => l.id === slug || slugifyLeagueName(l.name) === slug);
-    return current?.name || 'Liga Participando';
-  };
+
+  const redes = [
+    { href: 'https://www.facebook.com/liga.participando', label: 'Facebook Liga Participando', icon: Facebook },
+    { href: 'https://www.instagram.com/liga_participando/', label: 'Instagram Liga Participando', icon: Instagram },
+    { href: 'https://www.instagram.com/li.fu.fe_ligafem?igsh=MXUzeDhoMjRkb2xwYQ==', label: 'Instagram LIFUFE', icon: Instagram },
+  ];
 
   return (
-    <footer className="relative bg-gradient-to-r from-slate-900 via-primary-900 to-slate-900 text-white overflow-hidden">
-      {/* Efectos de fondo sutiles */}
-      <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/3 to-transparent opacity-20"></div>
-      
-      <div className="relative z-10 container mx-auto px-4 py-6">
-        {/* Header del footer */}
-        <div className="text-center mb-6">
-          <div className="flex items-center justify-center space-x-2 mb-2">
-            <div className="relative">
-              <div className="absolute inset-0 bg-gradient-to-r from-yellow-400 to-orange-500 rounded-full blur-lg opacity-50"></div>
-              <Trophy size={24} className="relative text-white drop-shadow-sm" />
+    <footer className="bg-navy-950 text-navy-200">
+      <div className="container mx-auto px-4 py-10">
+        <div className="grid gap-8 sm:grid-cols-3">
+          <div>
+            <div className="flex items-center gap-3">
+              <img src="/liga_participando.jpeg" alt="" className="w-10 h-10 rounded-full ring-2 ring-white/80" />
+              <span className="font-display text-xl font-extrabold uppercase tracking-wide text-white">
+                Liga Participando
+              </span>
             </div>
-            <span className="font-display text-xl font-bold bg-gradient-to-r from-white to-yellow-200 bg-clip-text text-transparent">
-              {getLeagueTitle()}
-            </span>
+            <p className="text-sm text-navy-300 mt-3 max-w-xs">
+              Escuelas de fútbol infantil. Fixture, posiciones e inscripción de jugadores.
+            </p>
           </div>
-          <p className="text-white/60 text-sm">Fútbol Infantil</p>
-        </div>
-        
-        {/* Contenido principal */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
-          {/* Ligas */}
-          <div className="text-center sm:text-left">
-            <h3 className="text-xs font-semibold mb-2 tracking-wide uppercase text-primary-100">Ligas</h3>
-            <ul className="flex flex-wrap justify-center sm:justify-start gap-x-4 gap-y-2 text-sm">
-              {sortedLeagues.map(l => (
+
+          <div>
+            <h3 className="text-xs font-bold uppercase tracking-widest text-navy-400 mb-3">Torneos</h3>
+            <ul className="space-y-2 text-sm">
+              {sortedLeagues.map((l) => (
                 <li key={l.id}>
-                  <Link to={`/league/${getLeaguePathId(l)}`} className="hover:text-white transition-colors duration-200 text-white/80">{l.name}</Link>
+                  <Link to={`/league/${getLeaguePathId(l)}`} className="hover:text-white transition-colors">
+                    {l.name}
+                  </Link>
                 </li>
               ))}
+              <li>
+                <Link to="/inscripcion" className="hover:text-white transition-colors">Lista de buena fe</Link>
+              </li>
+              <li>
+                <Link to="/escuela" className="hover:text-white transition-colors">Acceso escuelas</Link>
+              </li>
             </ul>
           </div>
-          
-          {/* Contacto y redes */}
-          <div className="text-center sm:text-right">
-            <h3 className="text-xs font-semibold mb-2 tracking-wide uppercase text-primary-100">Contacto</h3>
-            <div className="space-y-1">
-              <p className="text-primary-100 text-sm font-medium">(+54) 3514594519</p>
-              <div className="flex justify-center sm:justify-end space-x-3 mt-2">
-                <a 
-                  href="https://www.facebook.com/liga.participando" 
-                  target="_blank" 
-                  rel="noopener noreferrer" 
-                  className="hover:text-white transition-colors duration-200 hover:scale-110 text-white/70" 
-                  title="Facebook Liga Participando"
+
+          <div>
+            <h3 className="text-xs font-bold uppercase tracking-widest text-navy-400 mb-3">Contacto</h3>
+            <a href="https://wa.me/543514594519" target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 text-sm hover:text-white">
+              <Phone size={16} /> (+54) 351 459-4519
+            </a>
+            <div className="flex gap-2 mt-4">
+              {redes.map(({ href, label, icon: Icon }) => (
+                <a
+                  key={href}
+                  href={href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  title={label}
+                  aria-label={label}
+                  className="w-10 h-10 rounded-full bg-white/5 hover:bg-white/10 flex items-center justify-center text-navy-100 hover:text-white transition-colors"
                 >
-                  <Facebook size={18} />
+                  <Icon size={18} />
                 </a>
-                <a 
-                  href="https://www.instagram.com/liga_participando/" 
-                  target="_blank" 
-                  rel="noopener noreferrer" 
-                  className="hover:text-white transition-colors duration-200 hover:scale-110 text-white/70" 
-                  title="Instagram Liga Participando"
-                >
-                  <Instagram size={18} />
-                </a>
-                <a 
-                  href="https://www.instagram.com/li.fu.fe_ligafem?igsh=MXUzeDhoMjRkb2xwYQ==" 
-                  target="_blank" 
-                  rel="noopener noreferrer" 
-                  className="hover:text-white transition-colors duration-200 hover:scale-110 text-white/70" 
-                  title="Instagram LIFUFE"
-                >
-                  <Instagram size={18} />
-                </a>
-              </div>
+              ))}
             </div>
           </div>
         </div>
-        
-        {/* Copyright */}
-        <div className="border-t border-white/10 mt-4 pt-4 text-center">
-          <p className="text-white/60 text-xs mb-1">
-            &copy; {currentYear} Liga Participando. Todos los derechos reservados.
-          </p>
-          <p className="text-white/50 text-xs">
-            Hecho con <span role="img" aria-label="laptop">💻</span> por{' '}
-            <a
-              href="https://github.com/RipFacuu"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-white/70 underline hover:text-accent-300 font-medium transition-colors duration-200"
-            >
+
+        <div className="border-t border-white/5 mt-8 pt-6 flex flex-col sm:flex-row justify-between gap-2 text-xs text-navy-400">
+          <p>&copy; {currentYear} Liga Participando. Todos los derechos reservados.</p>
+          <p>
+            Desarrollado por{' '}
+            <a href="https://github.com/RipFacuu" target="_blank" rel="noopener noreferrer" className="text-navy-200 hover:text-white">
               Facundo Aguirre
             </a>
           </p>
