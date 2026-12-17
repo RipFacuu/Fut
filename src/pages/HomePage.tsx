@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { ChevronRight, ClipboardList, Trophy, UserPlus } from 'lucide-react';
 import { useLeague } from '../contexts/LeagueContext';
 import FlyerCarousel from '../components/FlyerCarousel';
-import { getLeagueDefaultLogo, isLigaParticipando } from '../utils/leagueUtils';
+import { getLeagueDefaultLogo } from '../utils/leagueUtils';
 import { getLeaguePathId } from '../utils/leagueSlug';
 
 const descripcionLiga = (name: string) => {
@@ -22,7 +22,6 @@ const HomePage: React.FC = () => {
     const idB = isNaN(Number(b.id)) ? 999 : Number(b.id);
     return idA - idB;
   });
-  const principal = ordered.find((l) => isLigaParticipando(l.id, l.name)) || ordered[0];
 
   return (
     <div className="pb-12">
@@ -48,18 +47,10 @@ const HomePage: React.FC = () => {
             <p className="text-navy-200 text-base sm:text-lg max-w-lg">
               Posiciones actualizadas, fixture e inscripción de jugadores de las escuelas de fútbol infantil.
             </p>
-            <div className="flex flex-col sm:flex-row gap-3 mt-7 max-w-md">
-              {principal && (
-                <Link
-                  to={`/league/${getLeaguePathId(principal)}?ver=posiciones`}
-                  className="flex-1 inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl bg-green-500 hover:bg-green-400 text-green-950 font-bold transition-colors"
-                >
-                  <Trophy size={18} /> Ver posiciones
-                </Link>
-              )}
+            <div className="flex flex-col sm:flex-row gap-3 mt-7 sm:max-w-xs">
               <Link
                 to="/inscripcion"
-                className="flex-1 inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/20 text-white font-semibold transition-colors"
+                className="flex-1 inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl bg-green-500 hover:bg-green-400 text-green-950 font-bold transition-colors"
               >
                 <UserPlus size={18} /> Inscribir jugador
               </Link>
@@ -105,11 +96,10 @@ const HomePage: React.FC = () => {
       {/* Accesos */}
       <section className="container mx-auto px-4 mt-10">
         <h2 className="text-xs font-bold uppercase tracking-[0.15em] text-slate-500 mb-3 font-sans">Para las escuelas y familias</h2>
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div className="grid gap-3 sm:grid-cols-2">
           {[
             { to: '/inscripcion', icon: UserPlus, title: 'Lista de buena fe', text: 'Inscribí a tu hijo o hija en su escuela con una foto del DNI.' },
             { to: '/escuela', icon: ClipboardList, title: 'Acceso escuelas', text: 'Aprobá inscripciones, controlá cuotas y descargá los carnets.' },
-            principal && { to: `/league/${getLeaguePathId(principal)}?ver=posiciones`, icon: Trophy, title: 'Tablas de posiciones', text: 'Todas las zonas y categorías, actualizadas después de cada fecha.' },
           ]
             .filter(Boolean)
             .map((item) => {
