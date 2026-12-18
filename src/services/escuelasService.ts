@@ -38,6 +38,7 @@ export interface Jugador {
   observaciones: string | null;
   created_at: string;
   ficha_medica: FichaMedica | null;
+  tiene_documento: boolean;
 }
 
 export interface EscuelaSession {
@@ -124,6 +125,7 @@ export async function inscribirJugador(datos: {
   tutorEmail?: string;
   fotoPath?: string | null;
   ficha?: FichaMedica;
+  docPath?: string | null;
 }): Promise<void> {
   await rpc('inscribir_jugador', {
     p_escuela_id: datos.escuelaId,
@@ -136,6 +138,7 @@ export async function inscribirJugador(datos: {
     p_tutor_email: datos.tutorEmail || null,
     p_foto_path: datos.fotoPath ?? null,
     p_ficha: datos.ficha ?? null,
+    p_doc_path: datos.docPath ?? null,
   });
 }
 
@@ -200,6 +203,14 @@ export async function fotosEscuela(): Promise<Record<string, string>> {
   });
   if (error || !data?.fotos) return {};
   return data.fotos as Record<string, string>;
+}
+
+export async function urlDocumento(id: number): Promise<string> {
+  const { data, error } = await supabase.functions.invoke('fotos-escuela', {
+    body: { token: getEscuelaSession()?.token, accion: 'documento', jugador_id: id },
+  });
+  if (error || !data?.url) throw new Error('No se pudo abrir el documento.');
+  return data.url as string;
 }
 
 export async function eliminarJugador(id: number): Promise<void> {

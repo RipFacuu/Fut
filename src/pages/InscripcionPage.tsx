@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { CheckCircle2, Camera, ScanLine, Loader2, CreditCard, ShieldCheck, HeartPulse, Image as ImageIcon } from 'lucide-react';
 import { ANTECEDENTES, DECLARACION, FichaMedica, fichaVacia } from '../utils/fichaMedica';
-import { leerDni, comprimirFoto } from '../utils/dni';
+import { leerDni, comprimirFoto, comprimirDocumento } from '../utils/dni';
 import CarnetModal from '../components/CarnetModal';
 import { DatosCarnet } from '../utils/carnet';
 import { EscuelaPublica, escuelasPublicas, inscribirJugador, subirFotoJugador } from '../services/escuelasService';
@@ -54,12 +54,27 @@ const InscripcionPage: React.FC = () => {
   const [fotoPreview, setFotoPreview] = useState<string | null>(null);
   const escuelaRef = useRef<HTMLSelectElement>(null);
 
+  const [documento, setDocumento] = useState<File | null>(null);
+  const [docPreview, setDocPreview] = useState<string | null>(null);
+  const quitarDocumento = () => {
+    setDocumento(null);
+    setDocPreview((prev) => {
+      if (prev) URL.revokeObjectURL(prev);
+      return null;
+    });
+  };
   const [etapaLectura, setEtapaLectura] = useState<'codigo' | 'texto'>('codigo');
 
   const escanear = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const archivo = e.target.files?.[0];
     e.target.value = '';
     if (!archivo) return;
+    // La foto del documento se guarda siempre con la inscripción, se puedan leer o no los datos
+    setDocumento(archivo);
+    setDocPreview((prev) => {
+      if (prev) URL.revokeObjectURL(prev);
+      return URL.createObjectURL(archivo);
+    });
     setEscaneando(true);
     setDniMsg(null);
     try {
@@ -67,7 +82,7 @@ const InscripcionPage: React.FC = () => {
       if (datos?.origen === 'manuscrito') {
         setDniMsg({
           ok: false,
-          texto: 'Ese carnet tiene los datos escritos a mano y no los podemos leer. Probá con el DNI (de tarjeta o digital) o completalos a mano.',
+          texto: 'Guardamos la foto del carnet, pero los datos están escritos a mano y no los podemos leer. Completalos a mano abajo.',
         });
       } else if (datos) {
         const { escuela, origen, ...campos } = datos;
@@ -94,7 +109,7 @@ const InscripcionPage: React.FC = () => {
       } else {
         setDniMsg({
           ok: false,
-          texto: 'No pudimos leer los datos. Probá con una foto más nítida y con buena luz, o completalos a mano.',
+          texto: 'Guardamos la foto, pero no pudimos leer los datos. Completalos a mano abajo, o probá con una foto más nítida.',
         });
       }
     } catch {
@@ -162,7 +177,8 @@ const InscripcionPage: React.FC = () => {
     try {
       if (!foto) throw new Error('Falta la foto del jugador.');
       const fotoPath = await subirFotoJugador(await comprimirFoto(foto));
-      await inscribirJugador({ ...form, escuelaId: Number(form.escuelaId), fotoPath, ficha });
+      const docPath = documento ? await subirFotoJugador(await comprimirDocumento(documento)) : null;
+      await inscribirJugador({ ...form, escuelaId: Number(form.escuelaId), fotoPath, ficha, docPath });
       const escuela = escuelas.find((x) => x.id === Number(form.escuelaId))?.nombre ?? '';
       setListo({
         jugador: `${form.nombre} ${form.apellido}`,
@@ -179,6 +195,7 @@ const InscripcionPage: React.FC = () => {
       });
       setForm({ ...vacio, escuelaId: form.escuelaId, tutorNombre: form.tutorNombre, tutorTelefono: form.tutorTelefono, tutorEmail: form.tutorEmail });
       setFicha(fichaVacia());
+      quitarDocumento();
       setFoto(null);
       setFotoPreview(null);
       setDniMsg(null);
@@ -267,6 +284,18 @@ const InscripcionPage: React.FC = () => {
           {dniMsg && (
             <div className={'p-3 rounded-lg text-sm ' + (dniMsg.ok ? 'bg-green-50 text-green-700' : 'bg-yellow-50 text-yellow-800')}>
               {dniMsg.texto}
+            </div>
+          )}
+          {docPreview && (
+            <div className="flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 p-2.5">
+              <img src={docPreview} alt="Documento" className="w-16 h-12 object-cover rounded-lg border border-slate-200" />
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-semibold text-slate-800">Foto del documento adjunta</p>
+                <p className="text-xs text-slate-500">Se guarda con la inscripción y la ve la escuela.</p>
+              </div>
+              <button type="button" onClick={quitarDocumento} className="text-xs font-semibold text-slate-500 hover:text-red-600 px-2 py-1">
+                Quitar
+              </button>
             </div>
           )}
           <div className="grid gap-3 sm:grid-cols-2">

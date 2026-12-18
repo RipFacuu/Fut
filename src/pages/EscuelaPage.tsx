@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Check, X, LogOut, Search, Phone, School, User, Trash2, CreditCard, Printer, Loader2, HeartPulse, AlertTriangle } from 'lucide-react';
+import { Check, X, LogOut, Search, Phone, School, User, Trash2, CreditCard, Printer, Loader2, HeartPulse, AlertTriangle, FileImage } from 'lucide-react';
 import { antecedentesPositivos, descargarFichaPdf, tieneAlertaMedica } from '../utils/fichaMedica';
 import {
   EscuelaSession,
@@ -13,6 +13,7 @@ import {
   eliminarJugador,
   getEscuelaSession,
   listarJugadores,
+  urlDocumento,
 } from '../services/escuelasService';
 import { cn } from '../utils/cn';
 import CarnetModal from '../components/CarnetModal';
@@ -371,6 +372,25 @@ const PanelEscuela: React.FC<{ session: EscuelaSession; onSalir: () => void }> =
                   >
                     <CreditCard size={14} /> Carnet
                   </button>
+                  {j.tiene_documento && (
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const ventana = window.open('', '_blank');
+                        try {
+                          const url = await urlDocumento(j.id);
+                          if (ventana) ventana.location.href = url;
+                          else window.location.href = url;
+                        } catch (e) {
+                          ventana?.close();
+                          alert(e instanceof Error ? e.message : 'No se pudo abrir el documento.');
+                        }
+                      }}
+                      className="flex items-center gap-1 px-2.5 py-1 rounded-lg border text-xs font-medium text-navy-800 border-slate-200"
+                    >
+                      <FileImage size={14} /> Documento
+                    </button>
+                  )}
                   {j.ficha_medica && (
                     <button
                       type="button"

@@ -358,3 +358,12 @@ export async function leerDni(foto: File, onEtapa?: (etapa: 'codigo' | 'texto') 
 export function comprimirFoto(foto: File): Promise<Blob> {
   return reducir(foto, 640, 0.8);
 }
+
+/** Foto del documento (DNI o carnet) para adjuntar: más grande para que se lean los datos, menos de 1 MB. */
+export async function comprimirDocumento(foto: File): Promise<Blob> {
+  for (const [lado, calidad] of [[1600, 0.82], [1300, 0.75], [1000, 0.7]] as const) {
+    const b = await reducir(foto, lado, calidad);
+    if (b.size < 950_000) return b;
+  }
+  return reducir(foto, 800, 0.65);
+}
