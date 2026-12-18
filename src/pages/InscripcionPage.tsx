@@ -253,7 +253,7 @@ const InscripcionPage: React.FC = () => {
             <input type="file" accept="image/*" capture="environment" className="hidden" onChange={escanear} disabled={escaneando} />
           </label>
           <p className="text-xs text-slate-500 text-center -mt-1">
-            Sirve el DNI de tarjeta, el DNI digital de Mi Argentina (captura de pantalla) o el carnet de la liga del año pasado.{' '}
+            Sirve el DNI (de tarjeta o digital de Mi Argentina), un carnet de la liga de otros años o la credencial de la obra social.{' '}
             <label className="text-navy-800 font-semibold underline cursor-pointer whitespace-nowrap">
               Usar una foto de la galería
               <input type="file" accept="image/*" className="hidden" onChange={escanear} disabled={escaneando} />

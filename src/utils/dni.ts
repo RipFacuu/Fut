@@ -96,6 +96,32 @@ const soloMayusculas = (s: string) => {
   return (may.length ? may : palabras).join(' ').replace(/\s+,/g, ',');
 };
 
+const PALABRAS_NO_NOMBRE = new Set(
+  ('REPUBLICA ARGENTINA MERCOSUR OBRA SOCIAL PLAN CREDENCIAL AFILIADO AFILIADA TITULAR FAMILIAR SALUD MEDICINA PREPAGA ' +
+    'CARNET LIGA PARTICIPANDO ESCUELAS ESCUELA FUTBOL INFANTIL TEMPORADA CLUB VALIDA VALIDO VENCE VENCIMIENTO HASTA DESDE ' +
+    'OSDE SWISS MEDICAL GALENO IOSFA PAMI APROSS OSECAC OSPE SANCOR OMINT MEDIFE ACCORD PREVENCION FEDERADA DASPU DOCUMENTO ' +
+    'NACIONAL IDENTIDAD REGISTRO PERSONAS NUMERO FECHA CATEGORIA OFICIAL CREDENCIAL PARTICIPANTE GRUPO EMERGENCIAS URGENCIAS')
+    .split(' ')
+);
+
+/** Separa "APELLIDO, NOMBRE" (o "APELLIDO NOMBRE" / "NOMBRE APELLIDO") en apellido y nombre. */
+function partirNombre(texto: string, nombrePrimero: boolean): { apellido: string; nombre?: string } | null {
+  const v = soloMayusculas(texto);
+  if (v.includes(',')) {
+    const [ap, ...no] = v.split(',');
+    if (limpiarNombre(ap).length < 2) return null;
+    const nombre = limpiarNombre(no.join(' '));
+    return { apellido: capitalizar(limpiarNombre(ap)), ...(nombre ? { nombre: capitalizar(nombre) } : {}) };
+  }
+  const pal = limpiarNombre(v).split(' ').filter(Boolean);
+  if (!pal.length || pal.join('').length < 2) return null;
+  if (pal.length === 1) return { apellido: capitalizar(pal[0]) };
+  // Sin coma: se toma la última palabra como apellido si viene "Nombre Apellido", si no la primera
+  return nombrePrimero
+    ? { nombre: capitalizar(pal.slice(0, -1).join(' ')), apellido: capitalizar(pal[pal.length - 1]) }
+    : { apellido: capitalizar(pal[0]), nombre: capitalizar(pal.slice(1).join(' ')) };
+}
+
 const fechaValida = (d: number, m: number, y: number) =>
   d >= 1 && d <= 31 && m >= 1 && m <= 12 && y >= 1990 && y <= new Date().getFullYear();
 
@@ -168,15 +194,13 @@ export function parsearTextoLibre(texto: string): Partial<DatosDni> & { escuela?
   const up = lineas.map((l) => sinAcentos(l.toUpperCase()));
 
   // Carnet de la liga: "APELLIDO Y NOMBRES: GOMEZ, LUCAS"
-  const iCarnet = up.findIndex((l) => /APELLIDO\s*Y\s*NOMBRE/.test(l));
+  const iCarnet = up.findIndex((l) => /APELLIDOS?\s*Y\s*NOMBRES?|NOMBRES?\s*Y\s*APELLIDOS?|\bAFILIAD[OA]\s*:|\bBENEFICIARI[OA]\s*:|\bTITULAR\s*:|\bJUGADOR\s*:|\bPARTICIPANTE\s*:/.test(l));
+  const nombrePrimero = iCarnet >= 0 && /NOMBRES?\s*Y\s*APELLIDO/.test(up[iCarnet]);
   if (iCarnet >= 0) {
     const enLinea = lineas[iCarnet].includes(':') ? lineas[iCarnet].split(':').slice(1).join(':') : '';
     const v = soloMayusculas(limpiarNombre(enLinea).length >= 2 ? enLinea : lineas[iCarnet + 1] || '');
-    const [ap, ...no] = v.split(',');
-    if (limpiarNombre(ap || '').length >= 2) {
-      res.apellido = capitalizar(limpiarNombre(ap));
-      if (no.length) res.nombre = capitalizar(limpiarNombre(no.join(' ')));
-    }
+    const separado = partirNombre(v, nombrePrimero);
+    if (separado) Object.assign(res, separado);
   }
   if (!res.apellido) {
     const ap = valorDe(lineas, /\bAPELLIDOS?\b|\bSURNAME\b/, /\bY\s*NOMBRE/);
@@ -187,15 +211,30 @@ export function parsearTextoLibre(texto: string): Partial<DatosDni> & { escuela?
     if (no) res.nombre = capitalizar(no);
   }
 
-  const esc = soloMayusculas(valorDe(lineas, /\bESCUELA\b/));
+  if (!res.apellido) {
+    const linea = lineas.find((l) => {
+      const t = sinAcentos(l).replace(/[,.]/g, ' ').trim();
+      const pal = t.split(/\s+/);
+      return (
+        pal.length >= 2 && pal.length <= 5 &&
+        pal.every((w) => /^[A-Z][A-Z'-]+$/.test(w)) &&
+        !pal.some((w) => PALABRAS_NO_NOMBRE.has(w))
+      );
+    });
+    const separado = linea ? partirNombre(linea, false) : null;
+    if (separado) Object.assign(res, separado);
+  }
+
+  const esc = soloMayusculas(valorDe(lineas, /\bESCUELA\b|\bCLUB\b|\bINSTITUCION\b/, /ESCUELAS DE FUTBOL/));
   if (esc) res.escuela = esc;
 
   if (!res.dni) {
-    const cerca = up.flatMap((l, i) => (/DOCUMENTO|D\.?\s?N\.?\s?I|DOCUMENT/.test(l) ? [l, up[i + 1] || ''] : []));
+    const cerca = up.flatMap((l, i) => (/DOCUMENTO|D\.?\s?N\.?\s?I|DOCUMENT|\bDOC\b|NRO\.?\s*DOC/.test(l) ? [l, up[i + 1] || ''] : []));
     res.dni = dnisEn(cerca.join(' '))[0] || dnisEn(up.join('\n'))[0];
   }
   if (!res.fechaNacimiento) {
-    const cerca = up.flatMap((l, i) => (/NACIMIENTO|BIRTH|FECHA DE NAC/.test(l) ? [l, up[i + 1] || ''] : []));
+    const cerca = up.flatMap((l, i) => (/NACIMIENTO|BIRTH|F(?:ECHA)?\.?\s*(?:DE\s*)?NAC|\bNAC\b/.test(l) ? [l, up[i + 1] || ''] : []));
+    // Si no hay etiqueta, la fecha más vieja (las otras suelen ser emisión o vencimiento)
     const f = fechasEn(cerca.join('\n'))[0] || fechasEn(up.join('\n')).sort((a, b) => a.y - b.y)[0];
     if (f) res.fechaNacimiento = f.iso;
   }
