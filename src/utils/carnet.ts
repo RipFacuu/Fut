@@ -124,43 +124,40 @@ const aDataUrl = async (src: string) => {
   });
 };
 
+// Medidas de impresión (mm): cada carnet ocupa 20 x 7 cm (frente 10 x 7 + dorso 10 x 7)
+const CARNET_W = 200;
+const CARNET_H = 70;
+const LADO = CARNET_W / 2;
+const SEPARACION = 1; // 1 mm entre carnets
+const MARGEN_SUP = 5; // margen mínimo que dejan las impresoras
+const X0 = (210 - CARNET_W) / 2; // 5 mm a cada lado
+
+function dibujarCarnet(pdf: import('jspdf').jsPDF, frente: string, dorso: string, y: number) {
+  pdf.addImage(frente, 'JPEG', X0, y, LADO, CARNET_H);
+  pdf.addImage(dorso, 'JPEG', X0 + LADO, y, LADO, CARNET_H);
+  // Línea de doblez (punteada, finita)
+  pdf.setDrawColor(255);
+  pdf.setLineWidth(0.15);
+  pdf.setLineDashPattern([1, 1.2], 0);
+  pdf.line(X0 + LADO, y, X0 + LADO, y + CARNET_H);
+  pdf.setLineDashPattern([], 0);
+}
+
 /**
- * Genera un PDF A4 listo para imprimir: frente y dorso uno al lado del otro,
- * a tamaño carnet (9 x 5 cm). Se recorta por la línea punteada y se dobla al medio.
+ * PDF A4 con un carnet (20 x 7 cm) arriba de la hoja.
+ * Se recorta y se dobla al medio.
  */
-export async function descargarCarnetPdf(frente: string, nombreArchivo: string, titulo: string): Promise<void> {
+export async function descargarCarnetPdf(frente: string, nombreArchivo: string, _titulo?: string): Promise<void> {
   const { jsPDF } = await import('jspdf');
   const dorso = await aDataUrl('/carnet/dorso.jpg');
   const pdf = new jsPDF({ unit: 'mm', format: 'a4' });
-  const w = 90;
-  const h = (w * 756) / 1344; // 50.6 mm
-  const x = (210 - w * 2) / 2;
-  const y = 30;
-
-  pdf.setFontSize(12);
-  pdf.text(titulo, 105, 16, { align: 'center' });
-  pdf.setFontSize(9);
-  pdf.setTextColor(110);
-  pdf.text('Recortá por la línea punteada exterior y doblá por la línea del medio.', 105, 22, { align: 'center' });
-
-  pdf.addImage(frente, 'JPEG', x, y, w, h);
-  pdf.addImage(dorso, 'JPEG', x + w, y, w, h);
-
-  pdf.setDrawColor(120);
-  pdf.setLineWidth(0.2);
-  pdf.setLineDashPattern([1.5, 1.5], 0);
-  pdf.rect(x, y, w * 2, h);
-  pdf.line(x + w, y - 3, x + w, y + h + 3);
-  pdf.setLineDashPattern([], 0);
-  pdf.text('FRENTE', x + w / 2, y + h + 6, { align: 'center' });
-  pdf.text('DORSO', x + w + w / 2, y + h + 6, { align: 'center' });
-
+  dibujarCarnet(pdf, frente, dorso, MARGEN_SUP);
   pdf.save(`${nombreArchivo}.pdf`);
 }
 
 /**
- * Varios carnets en A4: 4 por hoja (frente y dorso juntos en cada fila).
- * Cada fila se recorta por la línea punteada y se dobla al medio.
+ * Varios carnets en A4: 4 por hoja, de 20 x 7 cm, pegados con 1 mm de separación.
+ * Queda un solo margen libre abajo de la hoja.
  */
 export async function descargarCarnetsPdf(
   carnets: { frente: string; etiqueta: string }[],
@@ -170,29 +167,13 @@ export async function descargarCarnetsPdf(
   const { jsPDF } = await import('jspdf');
   const dorso = await aDataUrl('/carnet/dorso.jpg');
   const pdf = new jsPDF({ unit: 'mm', format: 'a4' });
-  const w = 90;
-  const h = (w * 756) / 1344; // 50.6 mm
-  const x = (210 - w * 2) / 2;
   const porHoja = 4;
-  const paso = 68; // alto de cada fila con espacio para recortar
-  const yInicial = 16;
 
   carnets.forEach((c, i) => {
     const pos = i % porHoja;
     if (i > 0 && pos === 0) pdf.addPage();
-    const y = yInicial + pos * paso;
-    pdf.addImage(c.frente, 'JPEG', x, y, w, h);
-    pdf.addImage(dorso, 'JPEG', x + w, y, w, h);
-    pdf.setDrawColor(120);
-    pdf.setLineWidth(0.2);
-    pdf.setLineDashPattern([1.5, 1.5], 0);
-    pdf.rect(x, y, w * 2, h);
-    pdf.line(x + w, y - 2.5, x + w, y + h + 2.5);
-    pdf.setLineDashPattern([], 0);
-    pdf.setFontSize(8);
-    pdf.setTextColor(120);
-    pdf.text(c.etiqueta, x, y + h + 4.5);
-    pdf.text('frente | dorso — doblar al medio', x + w * 2, y + h + 4.5, { align: 'right' });
+    const y = MARGEN_SUP + pos * (CARNET_H + SEPARACION);
+    dibujarCarnet(pdf, c.frente, dorso, y);
     onProgreso?.(i + 1);
   });
 
