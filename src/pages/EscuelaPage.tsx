@@ -137,6 +137,7 @@ const PanelEscuela: React.FC<{ session: EscuelaSession; onSalir: () => void }> =
   const [cuotas, setCuotas] = useState<Record<number, number[]>>({});
   const [abiertas, setAbiertas] = useState<Set<number>>(new Set());
   const [marcando, setMarcando] = useState<string | null>(null);
+  const [confirmarCuota, setConfirmarCuota] = useState<{ j: Jugador; mes: number } | null>(null);
 
   useEffect(() => {
     cuotasEscuela(anio).then(setCuotas).catch(() => setCuotas({}));
@@ -280,6 +281,36 @@ const PanelEscuela: React.FC<{ session: EscuelaSession; onSalir: () => void }> =
 
   return (
     <div className="max-w-5xl mx-auto">
+      {confirmarCuota && (() => {
+        const { j, mes } = confirmarCuota;
+        const pagar = !(cuotas[j.id] || []).includes(mes);
+        const nombreMes = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'][mes - 1];
+        return (
+          <div className="fixed inset-0 z-50 bg-black/40 flex items-end sm:items-center justify-center p-4 anim-fade-in" onClick={() => setConfirmarCuota(null)}>
+            <div className="bg-white rounded-2xl w-full max-w-sm p-5 shadow-2xl anim-fade-up" onClick={(e) => e.stopPropagation()}>
+              <p className="text-lg font-bold text-slate-900">¿Estás seguro?</p>
+              <p className="text-slate-600 mt-2">
+                Vas a marcar la cuota de <b className="capitalize">{nombreMes} {anio}</b> de <b>{j.apellido}, {j.nombre}</b> como{' '}
+                <b className={pagar ? 'text-green-700' : 'text-red-600'}>{pagar ? 'PAGADA' : 'NO PAGADA'}</b>.
+              </p>
+              <div className="flex gap-2 mt-5">
+                <button onClick={() => setConfirmarCuota(null)} className="flex-1 py-3 rounded-xl border border-slate-300 font-semibold text-slate-700">
+                  Cancelar
+                </button>
+                <button
+                  onClick={() => {
+                    setConfirmarCuota(null);
+                    alternarCuota(j, mes);
+                  }}
+                  className={cn('flex-1 py-3 rounded-xl font-bold text-white', pagar ? 'bg-green-600' : 'bg-red-600')}
+                >
+                  {pagar ? 'Sí, está pagada' : 'Sí, no está pagada'}
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
       <div className="-mt-4 sm:mt-0 bg-navy-900 text-white sm:rounded-2xl px-4 sm:px-6 py-5 mb-4 flex flex-wrap items-center gap-3">
         <div className="min-w-0">
           <p className="text-[11px] font-bold tracking-[0.18em] uppercase text-green-400">Lista de buena fe</p>
@@ -534,7 +565,7 @@ const PanelEscuela: React.FC<{ session: EscuelaSession; onSalir: () => void }> =
                           key={m}
                           type="button"
                           disabled={marcando === `${j.id}-${i + 1}`}
-                          onClick={() => alternarCuota(j, i + 1)}
+                          onClick={() => setConfirmarCuota({ j, mes: i + 1 })}
                           className={cn(
                             'rounded-lg border py-1.5 text-xs font-bold transition-colors disabled:opacity-60',
                             paga ? 'bg-green-500 border-green-500 text-white' : 'bg-white border-slate-200 text-slate-500 hover:border-slate-300'
