@@ -472,12 +472,6 @@ const PanelEscuela: React.FC<{ session: EscuelaSession; onSalir: () => void }> =
               <div className="flex flex-wrap items-center gap-2 mt-3">
                 <Toggle label="Carnet" valor={j.carnet} disabled={ocupado === j.id} onChange={() => cambiar(j, { carnet: !j.carnet })} />
                 <Toggle
-                  label="Cuota al día"
-                  valor={j.cuota_al_dia}
-                  disabled={ocupado === j.id}
-                  onChange={() => cambiar(j, { cuota: !j.cuota_al_dia })}
-                />
-                <Toggle
                   label="Seguro pago"
                   valor={j.seguro_pago}
                   disabled={ocupado === j.id}
