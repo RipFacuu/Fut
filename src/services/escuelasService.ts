@@ -39,6 +39,7 @@ export interface Jugador {
   created_at: string;
   ficha_medica: FichaMedica | null;
   tiene_documento: boolean;
+  mundialito: boolean;
 }
 
 export interface EscuelaSession {
@@ -184,7 +185,7 @@ export async function listarJugadores(): Promise<Jugador[]> {
 
 export async function actualizarJugador(
   id: number,
-  cambios: { estado?: EstadoJugador; carnet?: boolean; cuota?: boolean; seguro?: boolean; observaciones?: string }
+  cambios: { estado?: EstadoJugador; carnet?: boolean; cuota?: boolean; seguro?: boolean; observaciones?: string; mundialito?: boolean }
 ): Promise<void> {
   await rpc('escuela_actualizar_jugador', {
     p_token: getEscuelaSession()?.token,
@@ -194,6 +195,30 @@ export async function actualizarJugador(
     p_cuota: cambios.cuota ?? null,
     p_seguro: cambios.seguro ?? null,
     p_observaciones: cambios.observaciones ?? null,
+    p_mundialito: cambios.mundialito ?? null,
+  });
+}
+
+/** Cuotas pagadas del año: jugador_id → meses pagados (1 a 12). */
+export async function cuotasEscuela(anio: number): Promise<Record<number, number[]>> {
+  const filas = await rpc<{ jugador_id: number; mes: number; pagada: boolean }[]>('escuela_cuotas', {
+    p_token: getEscuelaSession()?.token,
+    p_anio: anio,
+  });
+  const out: Record<number, number[]> = {};
+  (filas || []).forEach((f) => {
+    if (f.pagada) (out[f.jugador_id] ||= []).push(f.mes);
+  });
+  return out;
+}
+
+export async function marcarCuota(jugadorId: number, anio: number, mes: number, pagada: boolean): Promise<void> {
+  await rpc('escuela_marcar_cuota', {
+    p_token: getEscuelaSession()?.token,
+    p_jugador_id: jugadorId,
+    p_anio: anio,
+    p_mes: mes,
+    p_pagada: pagada,
   });
 }
 

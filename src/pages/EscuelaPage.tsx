@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Check, X, LogOut, Search, Phone, School, User, Trash2, CreditCard, Printer, Loader2, HeartPulse, AlertTriangle, FileImage } from 'lucide-react';
+import { Check, X, LogOut, Search, Phone, School, User, Trash2, CreditCard, Printer, Loader2, HeartPulse, AlertTriangle, FileImage, ChevronDown, ChevronLeft, ChevronRight, Globe } from 'lucide-react';
+import { descargarListaMundialito } from '../utils/listaMundialito';
 import { antecedentesPositivos, descargarFichaPdf, tieneAlertaMedica } from '../utils/fichaMedica';
 import {
   EscuelaSession,
@@ -14,6 +15,8 @@ import {
   getEscuelaSession,
   listarJugadores,
   urlDocumento,
+  cuotasEscuela,
+  marcarCuota,
 } from '../services/escuelasService';
 import { cn } from '../utils/cn';
 import CarnetModal from '../components/CarnetModal';
@@ -22,12 +25,17 @@ import { DatosCarnet, descargarCarnetsPdf, generarFrenteCarnet } from '../utils/
 const inputCls =
   'w-full bg-white border border-slate-300 rounded-xl px-3.5 py-3 text-[15px] text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-navy-500 focus:ring-2 focus:ring-navy-100';
 
-const ESTADOS: { key: EstadoJugador | 'todos'; label: string }[] = [
+const ESTADOS: { key: EstadoJugador | 'todos' | 'mundialito'; label: string }[] = [
   { key: 'pendiente', label: 'Pendientes' },
   { key: 'aprobado', label: 'Aprobados' },
   { key: 'rechazado', label: 'Rechazados' },
   { key: 'todos', label: 'Todos' },
+  { key: 'mundialito', label: 'Mundialito' },
 ];
+
+const MESES = ['ENE', 'FEB', 'MAR', 'ABR', 'MAY', 'JUN', 'JUL', 'AGO', 'SEP', 'OCT', 'NOV', 'DIC'];
+// En diciembre ya se trabaja con la temporada siguiente
+const anioInicial = () => (new Date().getMonth() === 11 ? new Date().getFullYear() + 1 : new Date().getFullYear());
 
 const badge: Record<EstadoJugador, string> = {
   pendiente: 'bg-yellow-100 text-yellow-800',
@@ -124,7 +132,30 @@ const PanelEscuela: React.FC<{ session: EscuelaSession; onSalir: () => void }> =
   const [jugadores, setJugadores] = useState<Jugador[]>([]);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState('');
-  const [filtro, setFiltro] = useState<EstadoJugador | 'todos'>('pendiente');
+  const [filtro, setFiltro] = useState<EstadoJugador | 'todos' | 'mundialito'>('pendiente');
+  const [anio, setAnio] = useState(anioInicial);
+  const [cuotas, setCuotas] = useState<Record<number, number[]>>({});
+  const [abiertas, setAbiertas] = useState<Set<number>>(new Set());
+  const [marcando, setMarcando] = useState<string | null>(null);
+
+  useEffect(() => {
+    cuotasEscuela(anio).then(setCuotas).catch(() => setCuotas({}));
+  }, [anio]);
+
+  const alternarCuota = async (j: Jugador, mes: number) => {
+    const pagada = !(cuotas[j.id] || []).includes(mes);
+    const clave = `${j.id}-${mes}`;
+    setMarcando(clave);
+    setCuotas((c) => ({ ...c, [j.id]: pagada ? [...(c[j.id] || []), mes] : (c[j.id] || []).filter((m) => m !== mes) }));
+    try {
+      await marcarCuota(j.id, anio, mes, pagada);
+    } catch (e) {
+      setCuotas((c) => ({ ...c, [j.id]: !pagada ? [...(c[j.id] || []), mes] : (c[j.id] || []).filter((m) => m !== mes) }));
+      manejarError(e);
+    } finally {
+      setMarcando(null);
+    }
+  };
   const [busqueda, setBusqueda] = useState('');
   const [ocupado, setOcupado] = useState<number | null>(null);
   const [fotos, setFotos] = useState<Record<string, string>>({});
@@ -188,7 +219,7 @@ const PanelEscuela: React.FC<{ session: EscuelaSession; onSalir: () => void }> =
 
   const cambiar = async (
     j: Jugador,
-    cambios: { estado?: EstadoJugador; carnet?: boolean; cuota?: boolean; seguro?: boolean }
+    cambios: { estado?: EstadoJugador; carnet?: boolean; cuota?: boolean; seguro?: boolean; mundialito?: boolean }
   ) => {
     setOcupado(j.id);
     setError('');
@@ -203,6 +234,7 @@ const PanelEscuela: React.FC<{ session: EscuelaSession; onSalir: () => void }> =
                 carnet: cambios.carnet ?? x.carnet,
                 cuota_al_dia: cambios.cuota ?? x.cuota_al_dia,
                 seguro_pago: cambios.seguro ?? x.seguro_pago,
+                mundialito: cambios.mundialito ?? x.mundialito,
               }
             : x
         )
@@ -229,8 +261,11 @@ const PanelEscuela: React.FC<{ session: EscuelaSession; onSalir: () => void }> =
   };
 
   const conteo = useMemo(() => {
-    const c: Record<string, number> = { pendiente: 0, aprobado: 0, rechazado: 0, todos: jugadores.length };
-    jugadores.forEach((j) => (c[j.estado] += 1));
+    const c: Record<string, number> = { pendiente: 0, aprobado: 0, rechazado: 0, todos: jugadores.length, mundialito: 0 };
+    jugadores.forEach((j) => {
+      c[j.estado] += 1;
+      if (j.mundialito) c.mundialito += 1;
+    });
     return c;
   }, [jugadores]);
 
@@ -238,7 +273,7 @@ const PanelEscuela: React.FC<{ session: EscuelaSession; onSalir: () => void }> =
     const q = busqueda.trim().toLowerCase();
     return jugadores.filter(
       (j) =>
-        (filtro === 'todos' || j.estado === filtro) &&
+        (filtro === 'todos' || (filtro === 'mundialito' ? j.mundialito : j.estado === filtro)) &&
         (!q || `${j.nombre} ${j.apellido} ${j.dni}`.toLowerCase().includes(q))
     );
   }, [jugadores, filtro, busqueda]);
@@ -258,6 +293,14 @@ const PanelEscuela: React.FC<{ session: EscuelaSession; onSalir: () => void }> =
           >
             {imprimiendo ? <Loader2 size={16} className="animate-spin" /> : <Printer size={16} />}
             {imprimiendo ?? 'Imprimir carnets aprobados'}
+          </button>
+          <button
+            onClick={() => descargarListaMundialito(session.nombre, jugadores.filter((j) => j.mundialito))}
+            disabled={!jugadores.some((j) => j.mundialito)}
+            title={jugadores.some((j) => j.mundialito) ? '' : 'Marcá primero a los jugadores con "Mundialito"'}
+            className="flex items-center gap-1.5 px-3 py-2 text-sm font-semibold rounded-lg bg-white/10 hover:bg-white/15 text-white disabled:opacity-50"
+          >
+            <Globe size={16} /> Lista Mundialito
           </button>
           <button onClick={onSalir} className="flex items-center gap-1.5 px-3 py-2 text-sm font-semibold rounded-lg bg-white/10 hover:bg-white/15 text-white">
             <LogOut size={16} /> Salir
@@ -279,6 +322,16 @@ const PanelEscuela: React.FC<{ session: EscuelaSession; onSalir: () => void }> =
             {e.label} ({conteo[e.key]})
           </button>
         ))}
+      </div>
+      <div className="flex items-center gap-2 mb-3 text-sm">
+        <span className="text-slate-500">Cuotas del año</span>
+        <button onClick={() => setAnio((a) => a - 1)} className="p-1 rounded-lg border border-slate-200 bg-white" aria-label="Año anterior">
+          <ChevronLeft size={16} />
+        </button>
+        <span className="font-bold text-navy-900 w-12 text-center">{anio}</span>
+        <button onClick={() => setAnio((a) => a + 1)} className="p-1 rounded-lg border border-slate-200 bg-white" aria-label="Año siguiente">
+          <ChevronRight size={16} />
+        </button>
       </div>
 
       <div className="relative mb-4">
@@ -430,6 +483,12 @@ const PanelEscuela: React.FC<{ session: EscuelaSession; onSalir: () => void }> =
                   disabled={ocupado === j.id}
                   onChange={() => cambiar(j, { seguro: !j.seguro_pago })}
                 />
+                <Toggle
+                  label="Mundialito"
+                  valor={j.mundialito}
+                  disabled={ocupado === j.id}
+                  onChange={() => cambiar(j, { mundialito: !j.mundialito })}
+                />
                 <div className="ml-auto flex gap-2">
                   {j.estado !== 'aprobado' && (
                     <button
@@ -459,6 +518,41 @@ const PanelEscuela: React.FC<{ session: EscuelaSession; onSalir: () => void }> =
                     </button>
                   )}
                 </div>
+              </div>
+              <div className="mt-3 border-t border-slate-100 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setAbiertas((x) => { const n = new Set(x); if (n.has(j.id)) n.delete(j.id); else n.add(j.id); return n; })}
+                  className="w-full flex items-center gap-2 text-sm text-slate-700 py-1"
+                >
+                  <ChevronDown size={16} className={cn('transition-transform', abiertas.has(j.id) ? 'rotate-180' : '')} />
+                  <span className="font-semibold">Cuotas {anio}</span>
+                  <span className={cn('ml-1 text-xs font-bold px-2 py-0.5 rounded-full', (cuotas[j.id]?.length || 0) === 12 ? 'bg-green-100 text-green-700' : 'bg-slate-100 text-slate-600')}>
+                    {cuotas[j.id]?.length || 0}/12 pagas
+                  </span>
+                </button>
+                {abiertas.has(j.id) && (
+                  <div className="grid grid-cols-4 sm:grid-cols-6 gap-1.5 mt-2 anim-fade-in">
+                    {MESES.map((m, i) => {
+                      const paga = (cuotas[j.id] || []).includes(i + 1);
+                      return (
+                        <button
+                          key={m}
+                          type="button"
+                          disabled={marcando === `${j.id}-${i + 1}`}
+                          onClick={() => alternarCuota(j, i + 1)}
+                          className={cn(
+                            'rounded-lg border py-1.5 text-xs font-bold transition-colors disabled:opacity-60',
+                            paga ? 'bg-green-500 border-green-500 text-white' : 'bg-white border-slate-200 text-slate-500 hover:border-slate-300'
+                          )}
+                        >
+                          {m}
+                          <span className="block text-[10px] font-semibold">{paga ? 'PAGADA' : 'NO PAGADA'}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
             </div>
           ))}
