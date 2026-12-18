@@ -73,8 +73,179 @@ async function reducir(file: Blob, maxLado: number, calidad = 0.85): Promise<Blo
   );
 }
 
-/** Lee la foto del DNI y devuelve los datos, o null si no encuentra el código. */
-export async function leerDni(foto: File): Promise<DatosDni | null> {
+export interface DatosLeidos extends Partial<DatosDni> {
+  escuela?: string;
+  origen: 'codigo' | 'texto';
+}
+
+// ---------- Lectura del texto (DNI digital, DNI nuevo, carnet del año pasado) ----------
+
+const MESES: Record<string, string> = {
+  ENE: '01', JAN: '01', FEB: '02', MAR: '03', ABR: '04', APR: '04', MAY: '05', JUN: '06',
+  JUL: '07', AGO: '08', AUG: '08', SEP: '09', SET: '09', OCT: '10', NOV: '11', DIC: '12', DEC: '12',
+};
+
+const sinAcentos = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+const limpiarNombre = (s: string) =>
+  s.replace(/[^\p{L}\s'-]/gu, ' ').replace(/\s+/g, ' ').trim();
+
+// En carnets y DNI los datos van en mayúsculas: se descarta el "ruido" en minúsculas que agrega la lectura
+const soloMayusculas = (s: string) => {
+  const palabras = s.split(/\s+/).filter(Boolean);
+  const may = palabras.filter((p) => p === p.toUpperCase() || p === ',');
+  return (may.length ? may : palabras).join(' ').replace(/\s+,/g, ',');
+};
+
+const fechaValida = (d: number, m: number, y: number) =>
+  d >= 1 && d <= 31 && m >= 1 && m <= 12 && y >= 1990 && y <= new Date().getFullYear();
+
+function fechasEn(linea: string): { iso: string; y: number }[] {
+  const out: { iso: string; y: number }[] = [];
+  const t = sinAcentos(linea.toUpperCase());
+  for (const m of t.matchAll(/\b(\d{1,2})\s*[/.\-]\s*(\d{1,2})\s*[/.\-]\s*(\d{4})\b/g)) {
+    const [d, mm, y] = [Number(m[1]), Number(m[2]), Number(m[3])];
+    if (fechaValida(d, mm, y)) out.push({ iso: `${y}-${String(mm).padStart(2, '0')}-${String(d).padStart(2, '0')}`, y });
+  }
+  for (const m of t.matchAll(/\b(\d{1,2})\s+([A-Z]{3})[A-Z]*(?:\s*\/\s*[A-Z]{3}[A-Z]*)?\s+(\d{4})\b/g)) {
+    const mes = MESES[m[2]];
+    const [d, y] = [Number(m[1]), Number(m[3])];
+    if (mes && fechaValida(d, Number(mes), y)) out.push({ iso: `${y}-${mes}-${String(d).padStart(2, '0')}`, y });
+  }
+  return out;
+}
+
+function dnisEn(linea: string): string[] {
+  const out: string[] = [];
+  for (const m of linea.matchAll(/(?<![\d.])(\d{1,2}[.\s]?\d{3}[.\s]?\d{3})(?![\d.])/g)) {
+    const n = m[1].replace(/\D/g, '');
+    if (n.length >= 7 && n.length <= 8 && Number(n) >= 1000000) out.push(n);
+  }
+  return out;
+}
+
+/** Interpreta la zona de lectura mecánica (líneas con <<) del DNI. */
+function leerMrz(lineas: string[]): Partial<DatosDni> {
+  const res: Partial<DatosDni> = {};
+  const mrz = lineas.map((l) => l.replace(/\s/g, '').toUpperCase()).filter((l) => l.includes('<<') || /^[0-9]{6}[0-9<][MFX<][0-9]{6}/.test(l));
+  for (const l of mrz) {
+    const nac = l.match(/^(\d{2})(\d{2})(\d{2})[0-9<][MFX<]\d{6}/);
+    if (nac) {
+      const yy = Number(nac[1]);
+      const y = yy > new Date().getFullYear() % 100 ? 1900 + yy : 2000 + yy;
+      if (fechaValida(Number(nac[3]), Number(nac[2]), y)) res.fechaNacimiento = `${y}-${nac[2]}-${nac[3]}`;
+    }
+    const doc = l.match(/^I[A-Z<]ARG(\d{8,9})/);
+    if (doc) res.dni = String(Number(doc[1].slice(0, 8)));
+    const nom = l.match(/^([A-Z]+(?:<[A-Z]+)*)<<([A-Z]+(?:<[A-Z]+)*)<*$/);
+    if (nom) {
+      res.apellido = capitalizar(nom[1].replace(/</g, ' '));
+      res.nombre = capitalizar(nom[2].replace(/</g, ' '));
+    }
+  }
+  return res;
+}
+
+/** Busca el valor de un campo: lo que sigue a la etiqueta en la misma línea, o la línea siguiente. */
+function valorDe(lineas: string[], etiqueta: RegExp, excluir?: RegExp): string {
+  for (let i = 0; i < lineas.length; i++) {
+    const norm = sinAcentos(lineas[i].toUpperCase());
+    if (!etiqueta.test(norm) || (excluir && excluir.test(norm))) continue;
+    const resto = limpiarNombre(lineas[i].replace(/^[^:]*:/, '').replace(new RegExp(etiqueta.source, 'i'), ''))
+      .replace(/\b(SURNAME|NAME|NOMBRES?|APELLIDOS?|NAMES)\b/gi, '')
+      .trim();
+    if (resto.length >= 2 && lineas[i].includes(':')) return resto;
+    for (let j = i + 1; j < Math.min(i + 3, lineas.length); j++) {
+      const v = limpiarNombre(lineas[j]);
+      if (v.length >= 2 && !/\b(NOMBRE|NAME|SEXO|SEX|NACIONALIDAD|DOCUMENTO|FECHA|EJEMPLAR)\b/i.test(sinAcentos(v))) return v;
+    }
+  }
+  return '';
+}
+
+export function parsearTextoLibre(texto: string): Partial<DatosDni> & { escuela?: string } {
+  const lineas = texto.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  const res: Partial<DatosDni> & { escuela?: string } = { ...leerMrz(lineas) };
+  const up = lineas.map((l) => sinAcentos(l.toUpperCase()));
+
+  // Carnet de la liga: "APELLIDO Y NOMBRES: GOMEZ, LUCAS"
+  const iCarnet = up.findIndex((l) => /APELLIDO\s*Y\s*NOMBRE/.test(l));
+  if (iCarnet >= 0) {
+    const enLinea = lineas[iCarnet].includes(':') ? lineas[iCarnet].split(':').slice(1).join(':') : '';
+    const v = soloMayusculas(limpiarNombre(enLinea).length >= 2 ? enLinea : lineas[iCarnet + 1] || '');
+    const [ap, ...no] = v.split(',');
+    if (limpiarNombre(ap || '').length >= 2) {
+      res.apellido = capitalizar(limpiarNombre(ap));
+      if (no.length) res.nombre = capitalizar(limpiarNombre(no.join(' ')));
+    }
+  }
+  if (!res.apellido) {
+    const ap = valorDe(lineas, /\bAPELLIDOS?\b|\bSURNAME\b/, /\bY\s*NOMBRE/);
+    if (ap) res.apellido = capitalizar(ap);
+  }
+  if (!res.nombre) {
+    const no = valorDe(lineas, /\bNOMBRES?\b|\bNAME\b/, /APELLIDO|SURNAME/);
+    if (no) res.nombre = capitalizar(no);
+  }
+
+  const esc = soloMayusculas(valorDe(lineas, /\bESCUELA\b/));
+  if (esc) res.escuela = esc;
+
+  if (!res.dni) {
+    const cerca = up.flatMap((l, i) => (/DOCUMENTO|D\.?\s?N\.?\s?I|DOCUMENT/.test(l) ? [l, up[i + 1] || ''] : []));
+    res.dni = dnisEn(cerca.join(' '))[0] || dnisEn(up.join('\n'))[0];
+  }
+  if (!res.fechaNacimiento) {
+    const cerca = up.flatMap((l, i) => (/NACIMIENTO|BIRTH|FECHA DE NAC/.test(l) ? [l, up[i + 1] || ''] : []));
+    const f = fechasEn(cerca.join('\n'))[0] || fechasEn(up.join('\n')).sort((a, b) => a.y - b.y)[0];
+    if (f) res.fechaNacimiento = f.iso;
+  }
+  Object.keys(res).forEach((k) => {
+    const key = k as keyof typeof res;
+    if (!res[key]) delete res[key];
+  });
+  return res;
+}
+
+/** Prepara la imagen para leer texto: escala de grises, más contraste y opcionalmente un recorte (en %). */
+async function prepararParaTexto(foto: Blob, recorte?: { x: number; y: number; w: number; h: number }): Promise<Blob> {
+  const bmp = await createImageBitmap(foto);
+  const sx = recorte ? bmp.width * recorte.x : 0;
+  const sy = recorte ? bmp.height * recorte.y : 0;
+  const sw = recorte ? bmp.width * recorte.w : bmp.width;
+  const sh = recorte ? bmp.height * recorte.h : bmp.height;
+  const escala = Math.min(3, 2200 / Math.max(sw, sh));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(sw * escala);
+  canvas.height = Math.round(sh * escala);
+  const ctx = canvas.getContext('2d')!;
+  ctx.filter = 'grayscale(1) contrast(1.5)';
+  ctx.drawImage(bmp, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
+  bmp.close();
+  return new Promise((ok, mal) => canvas.toBlob((b) => (b ? ok(b) : mal(new Error('imagen'))), 'image/png'));
+}
+
+export async function leerTexto(foto: Blob): Promise<string> {
+  const { createWorker } = await import('tesseract.js');
+  const worker = await createWorker('spa');
+  try {
+    let texto = (await worker.recognize(await prepararParaTexto(foto))).data.text || '';
+    // Carnet de la liga: se vuelve a leer solo la zona de datos, ampliada
+    if (/APELLIDO\s*Y\s*NOMBRE|LIGA PARTICIPANDO|CARNET DE PARTICIPANTE/i.test(texto)) {
+      const zona = await prepararParaTexto(foto, { x: 0.29, y: 0.47, w: 0.69, h: 0.47 });
+      texto = (await worker.recognize(zona)).data.text + '\n' + texto;
+    }
+    return texto;
+  } finally {
+    await worker.terminate();
+  }
+}
+
+/**
+ * Lee la foto o captura y devuelve los datos que encuentre.
+ * 1) Código de barras del DNI  2) Código QR (DNI nuevo / digital)  3) Texto impreso (DNI digital, carnet).
+ */
+export async function leerDni(foto: File, onEtapa?: (etapa: 'codigo' | 'texto') => void): Promise<DatosLeidos | null> {
+  onEtapa?.('codigo');
   const intentos: Blob[] = [foto];
   try {
     intentos.push(await reducir(foto, 1800));
@@ -83,11 +254,23 @@ export async function leerDni(foto: File): Promise<DatosDni | null> {
     /* si no se puede reducir, probamos solo con el original */
   }
   for (const img of intentos) {
-    const res = await readBarcodes(img, { formats: ['PDF417'], tryHarder: true, tryRotate: true, maxNumberOfSymbols: 1 });
+    const res = await readBarcodes(img, { formats: ['PDF417', 'QRCode'], tryHarder: true, tryRotate: true, maxNumberOfSymbols: 2 });
     for (const r of res) {
-      const datos = r.isValid ? parsearDni(r.text) : null;
-      if (datos) return datos;
+      if (!r.isValid) continue;
+      const datos = parsearDni(r.text);
+      if (datos) return { ...datos, origen: 'codigo' };
+      const libre = parsearTextoLibre(r.text.replace(/[@|;]/g, '\n'));
+      if (libre.dni && libre.fechaNacimiento && libre.apellido) return { ...libre, origen: 'codigo' };
     }
+  }
+
+  onEtapa?.('texto');
+  try {
+    const texto = await leerTexto(foto);
+    const datos = parsearTextoLibre(texto);
+    if (datos.dni || datos.apellido || datos.fechaNacimiento) return { ...datos, origen: 'texto' };
+  } catch {
+    /* sin conexión o sin memoria: se completa a mano */
   }
   return null;
 }

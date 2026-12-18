@@ -54,6 +54,8 @@ const InscripcionPage: React.FC = () => {
   const [fotoPreview, setFotoPreview] = useState<string | null>(null);
   const escuelaRef = useRef<HTMLSelectElement>(null);
 
+  const [etapaLectura, setEtapaLectura] = useState<'codigo' | 'texto'>('codigo');
+
   const escanear = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const archivo = e.target.files?.[0];
     e.target.value = '';
@@ -61,14 +63,33 @@ const InscripcionPage: React.FC = () => {
     setEscaneando(true);
     setDniMsg(null);
     try {
-      const datos = await leerDni(archivo);
+      const datos = await leerDni(archivo, (etapa) => setEtapaLectura(etapa));
       if (datos) {
-        setForm((f) => ({ ...f, ...datos }));
-        setDniMsg({ ok: true, texto: 'Listo, cargamos los datos del DNI. Revisalos antes de enviar.' });
+        const { escuela, origen, ...campos } = datos;
+        setForm((f) => {
+          const nuevo = { ...f, ...campos };
+          // Si viene de un carnet, intentamos elegir la escuela
+          if (escuela && !f.escuelaId) {
+            const norm = (x: string) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+            const match = escuelas.find((e) => norm(e.nombre) === norm(escuela)) || escuelas.find((e) => norm(escuela).includes(norm(e.nombre)) || norm(e.nombre).includes(norm(escuela)));
+            if (match) nuevo.escuelaId = String(match.id);
+          }
+          return nuevo;
+        });
+        const completos = campos.nombre && campos.apellido && campos.dni && campos.fechaNacimiento;
+        setDniMsg({
+          ok: true,
+          texto:
+            origen === 'codigo' && completos
+              ? 'Listo, cargamos los datos. Revisalos antes de enviar.'
+              : completos
+                ? 'Cargamos los datos que leímos de la imagen. Revisalos bien antes de enviar.'
+                : 'Leímos algunos datos de la imagen. Revisalos y completá lo que falte.',
+        });
       } else {
         setDniMsg({
           ok: false,
-          texto: 'No pudimos leer el DNI. Sacá la foto del frente con buena luz, que se vea nítido el código de barras, o completá los datos a mano.',
+          texto: 'No pudimos leer los datos. Probá con una foto más nítida y con buena luz, o completalos a mano.',
         });
       }
     } catch {
@@ -227,12 +248,12 @@ const InscripcionPage: React.FC = () => {
             }
           >
             {escaneando ? <Loader2 className="animate-spin" size={20} /> : <ScanLine size={20} />}
-            {escaneando ? 'Leyendo DNI…' : 'Sacale una foto al frente del DNI'}
+            {escaneando ? (etapaLectura === 'texto' ? 'Leyendo los datos de la imagen…' : 'Leyendo DNI…') : 'Sacale una foto al DNI'}
             {/* capture abre la cámara directo (en Android, sin esto solo aparece la galería) */}
             <input type="file" accept="image/*" capture="environment" className="hidden" onChange={escanear} disabled={escaneando} />
           </label>
           <p className="text-xs text-slate-500 text-center -mt-1">
-            Se completan solos el nombre, el DNI y la fecha de nacimiento.{' '}
+            Sirve el DNI de tarjeta, el DNI digital de Mi Argentina (captura de pantalla) o el carnet de la liga del año pasado.{' '}
             <label className="text-navy-800 font-semibold underline cursor-pointer whitespace-nowrap">
               Usar una foto de la galería
               <input type="file" accept="image/*" className="hidden" onChange={escanear} disabled={escaneando} />
