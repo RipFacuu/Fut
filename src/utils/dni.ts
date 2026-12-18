@@ -75,7 +75,7 @@ async function reducir(file: Blob, maxLado: number, calidad = 0.85): Promise<Blo
 
 export interface DatosLeidos extends Partial<DatosDni> {
   escuela?: string;
-  origen: 'codigo' | 'texto';
+  origen: 'codigo' | 'texto' | 'manuscrito';
 }
 
 // ---------- Lectura del texto (DNI digital, DNI nuevo, carnet del año pasado) ----------
@@ -182,7 +182,7 @@ function valorDe(lineas: string[], etiqueta: RegExp, excluir?: RegExp): string {
     if (resto.length >= 2 && lineas[i].includes(':')) return resto;
     for (let j = i + 1; j < Math.min(i + 3, lineas.length); j++) {
       const v = limpiarNombre(lineas[j]);
-      if (v.length >= 2 && !/\b(NOMBRE|NAME|SEXO|SEX|NACIONALIDAD|DOCUMENTO|FECHA|EJEMPLAR)\b/i.test(sinAcentos(v))) return v;
+      if (v.length >= 2 && !/\b(NOMBRES?|NAME|APELLIDOS?|SEXO|SEX|NACIONALIDAD|DOCUMENTO|FECHA|EJEMPLAR|ESCUELA|DNI)\b/i.test(sinAcentos(v))) return v;
     }
   }
   return '';
@@ -245,33 +245,65 @@ export function parsearTextoLibre(texto: string): Partial<DatosDni> & { escuela?
   return res;
 }
 
-/** Prepara la imagen para leer texto: escala de grises, más contraste y opcionalmente un recorte (en %). */
-async function prepararParaTexto(foto: Blob, recorte?: { x: number; y: number; w: number; h: number }): Promise<Blob> {
+/** Prepara la imagen para leer texto: escala de grises, más contraste, recorte (en %) y giro opcionales. */
+async function prepararParaTexto(
+  foto: Blob,
+  recorte?: { x: number; y: number; w: number; h: number } | null,
+  giro: 0 | 90 | -90 = 0
+): Promise<Blob> {
   const bmp = await createImageBitmap(foto);
   const sx = recorte ? bmp.width * recorte.x : 0;
   const sy = recorte ? bmp.height * recorte.y : 0;
   const sw = recorte ? bmp.width * recorte.w : bmp.width;
   const sh = recorte ? bmp.height * recorte.h : bmp.height;
   const escala = Math.min(3, 2200 / Math.max(sw, sh));
+  const w = Math.round(sw * escala);
+  const h = Math.round(sh * escala);
   const canvas = document.createElement('canvas');
-  canvas.width = Math.round(sw * escala);
-  canvas.height = Math.round(sh * escala);
+  canvas.width = giro ? h : w;
+  canvas.height = giro ? w : h;
   const ctx = canvas.getContext('2d')!;
   ctx.filter = 'grayscale(1) contrast(1.5)';
-  ctx.drawImage(bmp, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
+  if (giro === 90) {
+    ctx.translate(canvas.width, 0);
+    ctx.rotate(Math.PI / 2);
+  } else if (giro === -90) {
+    ctx.translate(0, canvas.height);
+    ctx.rotate(-Math.PI / 2);
+  }
+  ctx.drawImage(bmp, sx, sy, sw, sh, 0, 0, w, h);
   bmp.close();
   return new Promise((ok, mal) => canvas.toBlob((b) => (b ? ok(b) : mal(new Error('imagen'))), 'image/png'));
 }
+
+type Worker = Awaited<ReturnType<typeof import('tesseract.js')['createWorker']>>;
+
+async function reconocer(worker: Worker, img: Blob): Promise<string> {
+  return (await worker.recognize(img)).data.text || '';
+}
+
+const tieneDatos = (t: string) => {
+  const p = parsearTextoLibre(t);
+  return [p.dni, p.apellido, p.fechaNacimiento].filter(Boolean).length;
+};
 
 export async function leerTexto(foto: Blob): Promise<string> {
   const { createWorker } = await import('tesseract.js');
   const worker = await createWorker('spa');
   try {
-    let texto = (await worker.recognize(await prepararParaTexto(foto))).data.text || '';
+    let texto = await reconocer(worker, await prepararParaTexto(foto));
+    // Foto de costado: se prueba girándola
+    if (tieneDatos(texto) < 2) {
+      for (const giro of [-90, 90] as const) {
+        const otro = await reconocer(worker, await prepararParaTexto(foto, null, giro));
+        if (tieneDatos(otro) > tieneDatos(texto)) texto = otro;
+        if (tieneDatos(texto) >= 2) break;
+      }
+    }
     // Carnet de la liga: se vuelve a leer solo la zona de datos, ampliada
-    if (/APELLIDO\s*Y\s*NOMBRE|LIGA PARTICIPANDO|CARNET DE PARTICIPANTE/i.test(texto)) {
+    if (/APELLIDO\s*Y\s*NOMBRE|CARNET DE PARTICIPANTE/i.test(texto) && /CREDENCIAL OFICIAL|PARTICIPANTE/i.test(texto)) {
       const zona = await prepararParaTexto(foto, { x: 0.29, y: 0.47, w: 0.69, h: 0.47 });
-      texto = (await worker.recognize(zona)).data.text + '\n' + texto;
+      texto = (await reconocer(worker, zona)) + '\n' + texto;
     }
     return texto;
   } finally {
@@ -306,7 +338,15 @@ export async function leerDni(foto: File, onEtapa?: (etapa: 'codigo' | 'texto') 
   onEtapa?.('texto');
   try {
     const texto = await leerTexto(foto);
+    // Carnets viejos de la liga: los datos están escritos a mano y no se pueden leer bien
+    const up = sinAcentos(texto.toUpperCase());
+    if (/LIGA\s*PARTICIPANDO|ESCUELAS\s*DE\s*FUTBOL/.test(up) && !/CREDENCIAL OFICIAL|CARNET DE PARTICIPANTE/.test(up)) {
+      return { origen: 'manuscrito' };
+    }
     const datos = parsearTextoLibre(texto);
+    // Nombres de una o dos letras son errores de lectura
+    if (datos.apellido && datos.apellido.replace(/[^\p{L}]/gu, '').length < 3) delete datos.apellido;
+    if (datos.nombre && !/\p{L}{3}/u.test(datos.nombre)) delete datos.nombre;
     if (datos.dni || datos.apellido || datos.fechaNacimiento) return { ...datos, origen: 'texto' };
   } catch {
     /* sin conexión o sin memoria: se completa a mano */

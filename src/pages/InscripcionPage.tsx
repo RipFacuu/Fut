@@ -64,7 +64,12 @@ const InscripcionPage: React.FC = () => {
     setDniMsg(null);
     try {
       const datos = await leerDni(archivo, (etapa) => setEtapaLectura(etapa));
-      if (datos) {
+      if (datos?.origen === 'manuscrito') {
+        setDniMsg({
+          ok: false,
+          texto: 'Ese carnet tiene los datos escritos a mano y no los podemos leer. Probá con el DNI (de tarjeta o digital) o completalos a mano.',
+        });
+      } else if (datos) {
         const { escuela, origen, ...campos } = datos;
         setForm((f) => {
           const nuevo = { ...f, ...campos };
