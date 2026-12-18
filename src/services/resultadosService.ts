@@ -172,7 +172,7 @@ export function armarPreview(
 
 // ---------- Llamadas ----------
 
-async function aBase64(file: Blob): Promise<string> {
+export async function aBase64(file: Blob): Promise<string> {
   const bmp = await createImageBitmap(file);
   const escala = Math.min(1, 2200 / Math.max(bmp.width, bmp.height));
   const c = document.createElement('canvas');
@@ -183,8 +183,8 @@ async function aBase64(file: Blob): Promise<string> {
   return c.toDataURL('image/jpeg', 0.88).split(',')[1];
 }
 
-export async function leerPlanilla(foto: File, zonas: number[]): Promise<LecturaPlanilla> {
-  const imagen = await aBase64(foto);
+export async function leerPlanilla(foto: File | string, zonas: number[]): Promise<LecturaPlanilla> {
+  const imagen = typeof foto === 'string' ? foto : await aBase64(foto);
   const { data, error } = await supabase.functions.invoke('leer-planilla', {
     body: { token: getAdminToken(), imagen, zonas },
   });
@@ -200,6 +200,29 @@ export async function leerPlanilla(foto: File, zonas: number[]): Promise<Lectura
   }
   if (!data?.lectura) throw new Error(MENSAJES.ERROR_IA);
   return data.lectura as LecturaPlanilla;
+}
+
+async function codigoError(error: unknown, porDefecto: string): Promise<string> {
+  try {
+    const ctx = (error as { context?: Response }).context;
+    if (ctx) return (await ctx.json()).error || porDefecto;
+  } catch {
+    /* sin detalle */
+  }
+  return porDefecto;
+}
+
+/** Conversación con la IA sobre la planilla. Devuelve la respuesta y, si corresponde, la lectura corregida. */
+export async function chatPlanilla(params: {
+  zonas: number[];
+  mensajes: { rol: 'user' | 'assistant'; texto: string }[];
+  lectura: LecturaPlanilla | null;
+  imagenes: string[];
+  problemas: string[];
+}): Promise<{ texto: string; lectura: LecturaPlanilla | null }> {
+  const { data, error } = await supabase.functions.invoke('chat-planilla', { body: { token: getAdminToken(), ...params } });
+  if (error) throw new Error(MENSAJES[await codigoError(error, 'ERROR_IA')] || 'La IA no respondió. Probá de nuevo.');
+  return { texto: data?.texto || '', lectura: (data?.lectura as LecturaPlanilla) || null };
 }
 
 export async function datosZonas(ligaId: number) {

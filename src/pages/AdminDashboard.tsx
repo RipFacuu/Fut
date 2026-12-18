@@ -1,6 +1,6 @@
 import React from 'react';
 import { Outlet, NavLink } from 'react-router-dom';
-import { Users, Calendar, ClipboardList, Trophy, ListFilter, Layers, School, Image, Sparkles } from 'lucide-react';
+import { Users, Calendar, ClipboardList, Trophy, ListFilter, Layers, School, Image, Sparkles, Bot } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { cn } from '../utils/cn';
 
@@ -106,6 +106,19 @@ const AdminDashboard: React.FC = () => {
                   <span>Zonas</span>
                 </NavLink>
                 
+                <NavLink
+                  to="/admin/asistente"
+                  className={({ isActive }) => cn(
+                    "flex items-center space-x-3 px-3 py-2 rounded-md text-sm transition-colors",
+                    isActive
+                      ? "bg-primary-50 text-primary-700"
+                      : "text-gray-700 hover:bg-gray-50"
+                  )}
+                >
+                  <Bot size={18} />
+                  <span>Asistente de resultados</span>
+                </NavLink>
+
                 <NavLink
                   to="/admin/cargar-resultados"
                   className={({ isActive }) => cn(
