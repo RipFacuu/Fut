@@ -41,6 +41,7 @@ export interface Jugador {
   tiene_documento: boolean;
   mundialito: boolean;
   verificado: boolean;
+  fecha_carnet: string | null;
 }
 
 export interface EscuelaSession {
@@ -130,6 +131,7 @@ export async function inscribirJugador(datos: {
   ficha?: FichaMedica;
   docPath?: string | null;
   codigoDni?: string | null;
+  fechaCarnet?: string | null;
 }): Promise<void> {
   await rpc('inscribir_jugador', {
     p_escuela_id: datos.escuelaId,
@@ -144,6 +146,7 @@ export async function inscribirJugador(datos: {
     p_ficha: datos.ficha ?? null,
     p_doc_path: datos.docPath ?? null,
     p_codigo_dni: datos.codigoDni ?? null,
+    p_fecha_carnet: datos.fechaCarnet ?? null,
   });
 }
 
@@ -247,4 +250,32 @@ export async function eliminarJugador(id: number): Promise<void> {
     body: { token: getEscuelaSession()?.token, accion: 'eliminar', jugador_id: id },
   });
   if (error || !data?.ok) throw new Error('No se pudo eliminar. Solo se pueden borrar jugadores rechazados.');
+}
+
+export type CarnetLeido = {
+  es_carnet: boolean;
+  apellido: string | null;
+  nombre: string | null;
+  escuela: string | null;
+  fecha_nacimiento: string | null;
+  dudoso: boolean;
+};
+
+/** Lee con IA un carnet viejo escrito a mano. Devuelve null si la IA no está disponible o falla. */
+export async function leerCarnetIA(archivo: Blob): Promise<CarnetLeido | null> {
+  try {
+    const bmp = await createImageBitmap(archivo);
+    const escala = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+    const c = document.createElement('canvas');
+    c.width = Math.round(bmp.width * escala);
+    c.height = Math.round(bmp.height * escala);
+    c.getContext('2d')!.drawImage(bmp, 0, 0, c.width, c.height);
+    bmp.close();
+    const imagen = c.toDataURL('image/jpeg', 0.85).split(',')[1];
+    const { data, error } = await supabase.functions.invoke('leer-carnet', { body: { imagen } });
+    if (error || !data?.carnet) return null;
+    return data.carnet as CarnetLeido;
+  } catch {
+    return null;
+  }
 }

@@ -5,7 +5,7 @@ import { ANTECEDENTES, DECLARACION, FichaMedica, fichaVacia } from '../utils/fic
 import { leerDni, comprimirFoto, comprimirDocumento } from '../utils/dni';
 import CarnetModal from '../components/CarnetModal';
 import { DatosCarnet } from '../utils/carnet';
-import { EscuelaPublica, escuelasPublicas, inscribirJugador, subirFotoJugador } from '../services/escuelasService';
+import { EscuelaPublica, escuelasPublicas, inscribirJugador, leerCarnetIA, subirFotoJugador } from '../services/escuelasService';
 
 const inputCls =
   'w-full bg-white border border-slate-300 rounded-xl px-3.5 py-3 text-[15px] text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-navy-500 focus:ring-2 focus:ring-navy-100';
@@ -63,6 +63,7 @@ const InscripcionPage: React.FC = () => {
   const bloqueado = !!codigoDni;
   const quitarDocumento = () => {
     setCodigoDni(null);
+    setFechaCarnet(null);
     setForm((f) => ({ ...f, dni: '', fechaNacimiento: '' }));
     setDocumento(null);
     setDocPreview((prev) => {
@@ -70,52 +71,81 @@ const InscripcionPage: React.FC = () => {
       return null;
     });
   };
-  const [etapaLectura, setEtapaLectura] = useState<'codigo' | 'texto'>('codigo');
+  const [etapaLectura, setEtapaLectura] = useState<'codigo' | 'texto' | 'ia'>('codigo');
+  // Fecha escrita en un carnet viejo: solo para avisarle a la escuela si no coincide con el DNI
+  const [fechaCarnet, setFechaCarnet] = useState<string | null>(null);
+  const SIN_CODIGO = 'Este documento no tiene el código del DNI, así que no podemos tomar la fecha de nacimiento. Sacale una foto al DNI del chico (al frente donde está el código de barras, o el DNI nuevo con QR) o una captura del DNI digital de Mi Argentina.';
+
+  const normEsc = (x: string) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const buscarEscuela = (nombre: string) =>
+    escuelas.find((e) => normEsc(e.nombre) === normEsc(nombre)) ||
+    escuelas.find((e) => normEsc(nombre).includes(normEsc(e.nombre)) || normEsc(e.nombre).includes(normEsc(nombre)));
 
   const escanear = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const archivo = e.target.files?.[0];
     e.target.value = '';
     if (!archivo) return;
-    // La foto del documento se guarda siempre con la inscripción, se puedan leer o no los datos
-    setDocumento(archivo);
-    setDocPreview((prev) => {
-      if (prev) URL.revokeObjectURL(prev);
-      return URL.createObjectURL(archivo);
-    });
+    // Si ya se escaneó el DNI, un segundo documento (carnet viejo) no lo pisa
+    const yaHayDni = !!codigoDni;
+    const guardarDoc = () => {
+      setDocumento(archivo);
+      setDocPreview((prev) => {
+        if (prev) URL.revokeObjectURL(prev);
+        return URL.createObjectURL(archivo);
+      });
+    };
+    if (!yaHayDni) guardarDoc();
     setEscaneando(true);
+    setEtapaLectura('codigo');
     setDniMsg(null);
-    setCodigoDni(null);
-    setForm((f) => ({ ...f, dni: '', fechaNacimiento: '' }));
     try {
       const datos = await leerDni(archivo, (etapa) => setEtapaLectura(etapa));
-      if (datos?.origen === 'manuscrito') {
-        setDniMsg({
-          ok: false,
-          texto: 'Guardamos la foto del carnet, pero los datos están escritos a mano y no los podemos leer. Completalos a mano abajo.',
-        });
-      } else if (datos) {
-        const { escuela, origen, codigo, ...campos } = datos;
-        const conCodigo = origen === 'codigo' && !!codigo && !!campos.dni && !!campos.fechaNacimiento;
+      const conCodigo = datos?.origen === 'codigo' && !!datos.codigo && !!datos.dni && !!datos.fechaNacimiento;
+      if (datos && conCodigo) {
+        const { escuela, origen: _o, codigo, ...campos } = datos;
+        if (yaHayDni) guardarDoc();
         setForm((f) => {
-          // DNI y fecha solo del código del DNI; de otros documentos se toman nombre, apellido y escuela
-          const nuevo = conCodigo
-            ? { ...f, ...campos }
-            : { ...f, nombre: f.nombre || campos.nombre || '', apellido: f.apellido || campos.apellido || '' };
-          if (escuela && !f.escuelaId) {
-            const norm = (x: string) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-            const match = escuelas.find((e) => norm(e.nombre) === norm(escuela)) || escuelas.find((e) => norm(escuela).includes(norm(e.nombre)) || norm(e.nombre).includes(norm(escuela)));
-            if (match) nuevo.escuelaId = String(match.id);
-          }
+          const nuevo = { ...f, ...campos };
+          const match = escuela && !f.escuelaId ? buscarEscuela(escuela) : undefined;
+          if (match) nuevo.escuelaId = String(match.id);
           return nuevo;
         });
-        if (conCodigo) {
-          setCodigoDni(codigo!);
-          setDniMsg({ ok: true, texto: 'Listo, tomamos los datos del DNI. Si el nombre tiene algún error, lo podés corregir.' });
-        } else {
-          setDniMsg({ ok: false, texto: 'Este documento no tiene el código del DNI, así que no podemos tomar la fecha de nacimiento. Sacale una foto al DNI del chico (al frente donde está el código de barras, o el DNI nuevo con QR) o una captura del DNI digital de Mi Argentina.' });
-        }
+        setCodigoDni(codigo!);
+        setDniMsg({ ok: true, texto: 'Listo, tomamos los datos del DNI. Si el nombre tiene algún error, lo podés corregir.' });
+        return;
+      }
+
+      // No es el DNI: probamos leerlo con IA (carnets viejos escritos a mano)
+      setEtapaLectura('ia');
+      const ia = await leerCarnetIA(archivo);
+      const manuscrito = datos?.origen === 'manuscrito';
+      const nombre = (ia?.es_carnet && ia.nombre) || (!manuscrito && datos?.nombre) || '';
+      const apellido = (ia?.es_carnet && ia.apellido) || (!manuscrito && datos?.apellido) || '';
+      const escuelaLeida = (ia?.es_carnet && ia.escuela) || (!manuscrito && datos?.escuela) || '';
+      if (ia?.es_carnet) setFechaCarnet(ia.fecha_nacimiento);
+      setForm((f) => {
+        const nuevo = { ...f, nombre: f.nombre || nombre, apellido: f.apellido || apellido };
+        const match = escuelaLeida && !f.escuelaId ? buscarEscuela(escuelaLeida) : undefined;
+        if (match) nuevo.escuelaId = String(match.id);
+        return nuevo;
+      });
+      const leyoAlgo = !!(nombre || apellido);
+      if (yaHayDni) {
+        setDniMsg({
+          ok: true,
+          texto: leyoAlgo
+            ? 'Leímos el carnet. Los datos del DNI ya están cargados y la fecha de nacimiento es la del DNI.'
+            : 'El DNI ya está cargado. No hace falta otro documento.',
+        });
+      } else if (leyoAlgo) {
+        setDniMsg({
+          ok: false,
+          texto: `Leímos ${ia?.es_carnet ? 'el carnet' : 'el documento'}${ia?.dudoso ? ' (revisá el nombre por las dudas)' : ''}. Ahora sacale una foto al DNI del chico: la fecha de nacimiento se toma del DNI.`,
+        });
+      } else if (manuscrito) {
+        setDniMsg({ ok: false, texto: 'Guardamos la foto del carnet, pero no pudimos leer los datos. Completá el nombre a mano y sacale una foto al DNI del chico.' });
       } else {
-        setDniMsg({ ok: false, texto: 'Este documento no tiene el código del DNI, así que no podemos tomar la fecha de nacimiento. Sacale una foto al DNI del chico (al frente donde está el código de barras, o el DNI nuevo con QR) o una captura del DNI digital de Mi Argentina.' });
+        setDniMsg({ ok: false, texto: SIN_CODIGO });
       }
     } catch {
       setDniMsg({ ok: false, texto: 'No pudimos leer el DNI. Probá con otra foto, con buena luz y de frente.' });
@@ -183,7 +213,7 @@ const InscripcionPage: React.FC = () => {
       if (!foto) throw new Error('Falta la foto del jugador.');
       const fotoPath = await subirFotoJugador(await comprimirFoto(foto));
       const docPath = documento ? await subirFotoJugador(await comprimirDocumento(documento)) : null;
-      await inscribirJugador({ ...form, escuelaId: Number(form.escuelaId), fotoPath, ficha, docPath, codigoDni });
+      await inscribirJugador({ ...form, escuelaId: Number(form.escuelaId), fotoPath, ficha, docPath, codigoDni, fechaCarnet });
       const escuela = escuelas.find((x) => x.id === Number(form.escuelaId))?.nombre ?? '';
       setListo({
         jugador: `${form.nombre} ${form.apellido}`,
@@ -275,7 +305,7 @@ const InscripcionPage: React.FC = () => {
             }
           >
             {escaneando ? <Loader2 className="animate-spin" size={20} /> : <ScanLine size={20} />}
-            {escaneando ? (etapaLectura === 'texto' ? 'Leyendo los datos de la imagen…' : 'Leyendo DNI…') : 'Sacale una foto al DNI'}
+            {escaneando ? (etapaLectura === 'ia' ? 'Leyendo el carnet…' : etapaLectura === 'texto' ? 'Leyendo los datos de la imagen…' : 'Leyendo DNI…') : 'Sacale una foto al DNI'}
             {/* capture abre la cámara directo (en Android, sin esto solo aparece la galería) */}
             <input type="file" accept="image/*" capture="environment" className="hidden" onChange={escanear} disabled={escaneando} />
           </label>

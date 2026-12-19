@@ -25,6 +25,9 @@ import { DatosCarnet, descargarCarnetsPdf, generarFrenteCarnet } from '../utils/
 const inputCls =
   'w-full bg-white border border-slate-300 rounded-xl px-3.5 py-3 text-[15px] text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-navy-500 focus:ring-2 focus:ring-navy-100';
 
+// A revisar: cargado sin DNI, o la fecha del carnet viejo no coincide con la del DNI
+const aRevisar = (j: Jugador) => !j.verificado || (!!j.fecha_carnet && j.fecha_carnet !== j.fecha_nacimiento);
+
 const ESTADOS: { key: EstadoJugador | 'todos' | 'mundialito' | 'sin_verificar'; label: string }[] = [
   { key: 'pendiente', label: 'Pendientes' },
   { key: 'aprobado', label: 'Aprobados' },
@@ -267,7 +270,7 @@ const PanelEscuela: React.FC<{ session: EscuelaSession; onSalir: () => void }> =
     jugadores.forEach((j) => {
       c[j.estado] += 1;
       if (j.mundialito) c.mundialito += 1;
-      if (!j.verificado) c.sin_verificar += 1;
+      if (aRevisar(j)) c.sin_verificar += 1;
     });
     return c;
   }, [jugadores]);
@@ -276,7 +279,7 @@ const PanelEscuela: React.FC<{ session: EscuelaSession; onSalir: () => void }> =
     const q = busqueda.trim().toLowerCase();
     return jugadores.filter(
       (j) =>
-        (filtro === 'todos' || (filtro === 'mundialito' ? j.mundialito : filtro === 'sin_verificar' ? !j.verificado : j.estado === filtro)) &&
+        (filtro === 'todos' || (filtro === 'mundialito' ? j.mundialito : filtro === 'sin_verificar' ? aRevisar(j) : j.estado === filtro)) &&
         (!q || `${j.nombre} ${j.apellido} ${j.dni}`.toLowerCase().includes(q))
     );
   }, [jugadores, filtro, busqueda]);
@@ -425,6 +428,12 @@ const PanelEscuela: React.FC<{ session: EscuelaSession; onSalir: () => void }> =
                   ) : (
                     <p className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-700 bg-amber-50 border border-amber-200 rounded-full px-2 py-0.5 my-0.5">
                       <AlertTriangle size={12} /> Cargado a mano · revisar
+                    </p>
+                  )}
+                  {j.fecha_carnet && j.fecha_carnet !== j.fecha_nacimiento && (
+                    <p className="flex items-start gap-1 text-xs font-semibold text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2 py-1 my-0.5">
+                      <AlertTriangle size={13} className="flex-shrink-0 mt-px" />
+                      <span>La fecha del carnet anterior ({formatoFecha(j.fecha_carnet)}) no coincide con el DNI ({formatoFecha(j.fecha_nacimiento)}). Vale la del DNI.</span>
                     </p>
                   )}
                   <p className="text-sm text-gray-500 flex items-center gap-1">
