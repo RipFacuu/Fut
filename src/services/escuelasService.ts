@@ -61,6 +61,7 @@ const MENSAJES: Record<string, string> = {
   YA_INSCRIPTO: 'Este DNI ya está inscripto en esa escuela.',
   FOTO_INVALIDA: 'No se pudo guardar la foto. Probá de nuevo.',
   FICHA_INCOMPLETA: 'Faltan datos en la ficha médica. Revisala y volvé a enviar.',
+  DNI_REQUERIDO: 'Falta escanear el DNI del jugador: la fecha de nacimiento se toma del DNI.',
   JUGADOR_NO_ENCONTRADO: 'No se encontró el jugador.',
 };
 

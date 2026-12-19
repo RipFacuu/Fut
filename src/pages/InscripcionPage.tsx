@@ -63,6 +63,7 @@ const InscripcionPage: React.FC = () => {
   const bloqueado = !!codigoDni;
   const quitarDocumento = () => {
     setCodigoDni(null);
+    setForm((f) => ({ ...f, dni: '', fechaNacimiento: '' }));
     setDocumento(null);
     setDocPreview((prev) => {
       if (prev) URL.revokeObjectURL(prev);
@@ -84,6 +85,7 @@ const InscripcionPage: React.FC = () => {
     setEscaneando(true);
     setDniMsg(null);
     setCodigoDni(null);
+    setForm((f) => ({ ...f, dni: '', fechaNacimiento: '' }));
     try {
       const datos = await leerDni(archivo, (etapa) => setEtapaLectura(etapa));
       if (datos?.origen === 'manuscrito') {
@@ -93,10 +95,12 @@ const InscripcionPage: React.FC = () => {
         });
       } else if (datos) {
         const { escuela, origen, codigo, ...campos } = datos;
-        if (origen === 'codigo' && codigo) setCodigoDni(codigo);
+        const conCodigo = origen === 'codigo' && !!codigo && !!campos.dni && !!campos.fechaNacimiento;
         setForm((f) => {
-          const nuevo = { ...f, ...campos };
-          // Si viene de un carnet, intentamos elegir la escuela
+          // DNI y fecha solo del código del DNI; de otros documentos se toman nombre, apellido y escuela
+          const nuevo = conCodigo
+            ? { ...f, ...campos }
+            : { ...f, nombre: f.nombre || campos.nombre || '', apellido: f.apellido || campos.apellido || '' };
           if (escuela && !f.escuelaId) {
             const norm = (x: string) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9]/g, '');
             const match = escuelas.find((e) => norm(e.nombre) === norm(escuela)) || escuelas.find((e) => norm(escuela).includes(norm(e.nombre)) || norm(e.nombre).includes(norm(escuela)));
@@ -104,24 +108,17 @@ const InscripcionPage: React.FC = () => {
           }
           return nuevo;
         });
-        const completos = campos.nombre && campos.apellido && campos.dni && campos.fechaNacimiento;
-        setDniMsg({
-          ok: true,
-          texto:
-            origen === 'codigo' && completos
-              ? 'Listo, cargamos los datos. Revisalos antes de enviar.'
-              : completos
-                ? 'Cargamos los datos que leímos de la imagen. Revisalos bien antes de enviar.'
-                : 'Leímos algunos datos de la imagen. Revisalos y completá lo que falte.',
-        });
+        if (conCodigo) {
+          setCodigoDni(codigo!);
+          setDniMsg({ ok: true, texto: 'Listo, tomamos los datos del DNI. Si el nombre tiene algún error, lo podés corregir.' });
+        } else {
+          setDniMsg({ ok: false, texto: 'Este documento no tiene el código del DNI, así que no podemos tomar la fecha de nacimiento. Sacale una foto al DNI del chico (al frente donde está el código de barras, o el DNI nuevo con QR) o una captura del DNI digital de Mi Argentina.' });
+        }
       } else {
-        setDniMsg({
-          ok: false,
-          texto: 'Guardamos la foto, pero no pudimos leer los datos. Completalos a mano abajo, o probá con una foto más nítida.',
-        });
+        setDniMsg({ ok: false, texto: 'Este documento no tiene el código del DNI, así que no podemos tomar la fecha de nacimiento. Sacale una foto al DNI del chico (al frente donde está el código de barras, o el DNI nuevo con QR) o una captura del DNI digital de Mi Argentina.' });
       }
     } catch {
-      setDniMsg({ ok: false, texto: 'No pudimos leer el DNI. Completá los datos a mano.' });
+      setDniMsg({ ok: false, texto: 'No pudimos leer el DNI. Probá con otra foto, con buena luz y de frente.' });
     } finally {
       setEscaneando(false);
     }
@@ -157,8 +154,8 @@ const InscripcionPage: React.FC = () => {
       ? 'Elegí la escuela del jugador.'
       : !form.nombre.trim() || !form.apellido.trim()
         ? 'Completá el nombre y apellido del jugador.'
-        : !/^\d{7,9}$/.test(form.dni.replace(/\D/g, ''))
-          ? 'Revisá el DNI del jugador (7 u 8 números).'
+        : !codigoDni
+          ? 'Falta escanear el DNI del jugador: la fecha de nacimiento se toma del DNI (tarjeta, DNI nuevo con QR o DNI digital de Mi Argentina).'
           : !form.fechaNacimiento
             ? 'Completá la fecha de nacimiento.'
             : !foto
@@ -310,31 +307,32 @@ const InscripcionPage: React.FC = () => {
             <div className="flex items-start gap-2 rounded-xl bg-green-50 border border-green-200 p-3 text-sm text-green-800">
               <Lock size={16} className="flex-shrink-0 mt-0.5" />
               <span>
-                <b>Datos tomados del DNI.</b> El nombre, el DNI y la fecha de nacimiento no se pueden modificar. Si hay un error,
-                tocá “Quitar” en el documento y cargalo de nuevo.
+                <b>Datos tomados del DNI.</b> El DNI y la fecha de nacimiento no se pueden modificar. El nombre y el apellido sí, por si
+                tienen algún error.
               </span>
             </div>
           )}
           <div className="grid gap-3 sm:grid-cols-2">
-            <input className={(bloqueado ? inputCls.replace('bg-white', '') + lockCls : inputCls)} placeholder="Nombre *" value={form.nombre} onChange={set('nombre')} readOnly={bloqueado} required />
-            <input className={(bloqueado ? inputCls.replace('bg-white', '') + lockCls : inputCls)} placeholder="Apellido *" value={form.apellido} onChange={set('apellido')} readOnly={bloqueado} required />
+            <input className={inputCls} placeholder="Nombre *" value={form.nombre} onChange={set('nombre')} required />
+            <input className={inputCls} placeholder="Apellido *" value={form.apellido} onChange={set('apellido')} required />
             <input
-              className={(bloqueado ? inputCls.replace('bg-white', '') + lockCls : inputCls)}
-              placeholder="DNI (solo números) *"
+              className={inputCls.replace('bg-white', '') + lockCls}
+              placeholder="DNI: se completa al escanear"
               inputMode="numeric"
               value={form.dni}
               onChange={set('dni')}
-              readOnly={bloqueado}
-              required
+              readOnly
+              tabIndex={-1}
             />
             <div>
-              <label className="block text-xs font-semibold text-slate-500 mb-1 ml-1">Fecha de nacimiento</label>
+              <label className="block text-xs font-semibold text-slate-500 mb-1 ml-1">Fecha de nacimiento (se toma del DNI)</label>
               <input
                 type="date"
-                className={(bloqueado ? inputCls.replace('bg-white', '') + lockCls : inputCls)}
+                className={inputCls.replace('bg-white', '') + lockCls}
                 value={form.fechaNacimiento}
                 onChange={set('fechaNacimiento')}
-                readOnly={bloqueado}
+                readOnly
+                tabIndex={-1}
                 required
                 aria-label="Fecha de nacimiento"
               />
