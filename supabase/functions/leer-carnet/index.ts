@@ -44,16 +44,17 @@ Deno.serve(async (req) => {
       headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
       body: JSON.stringify({
         model: MODELO,
-        max_tokens: 600,
+        max_tokens: 2000,
         system: [
           'Lees carnets de una liga de futbol infantil de Argentina (Liga Participando). Muchos estan completados a mano.',
           'Devolve apellido, nombre, escuela/club y fecha de nacimiento tal como estan escritos. Nombres con mayuscula inicial.',
           `Escuelas posibles (usa el nombre exacto de la que coincida, o null si ninguna): ${escuelas.join(' | ')}.`,
           'La fecha puede estar como DD/MM/AA o DD/MM/AAAA: devolvela como YYYY-MM-DD (anios de 2 digitos son 20XX).',
           'Si algo no se lee con claridad marca dudoso=true; si un dato no aparece, null. No inventes datos.',
+          'Responde SIEMPRE llamando a la herramienta, sin texto aparte.',
         ].join('\n'),
         tools: [herramienta],
-        tool_choice: { type: 'tool', name: 'registrar_carnet' },
+        tool_choice: { type: 'auto' },
         messages: [{
           role: 'user',
           content: [
@@ -69,7 +70,7 @@ Deno.serve(async (req) => {
     }
     const data = await resp.json();
     const uso = data.content?.find((c: { type: string }) => c.type === 'tool_use');
-    if (!uso) return json({ error: 'ERROR_IA' }, 502);
+    if (!uso) { console.error('sin tool_use', JSON.stringify(data).slice(0, 300)); return json({ error: 'ERROR_IA' }, 502); }
     const l = uso.input as Record<string, unknown>;
     const fecha = typeof l.fecha_nacimiento === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(l.fecha_nacimiento) ? l.fecha_nacimiento : null;
     const escuela = typeof l.escuela === 'string' && escuelas.includes(l.escuela) ? l.escuela : null;

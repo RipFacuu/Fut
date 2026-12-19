@@ -130,6 +130,7 @@ Deno.serve(async (req) => {
       'W.O. significa walkover: indica en "wo" que equipo GANA por W.O. y deja goles en null.',
       'Si una fila o partido esta resaltado o subrayado en amarillo, marca resaltado=true (ya fue cargado antes).',
       'Si una celda esta vacia o tachada, no generes resultado para esa categoria. Si algo no se lee con claridad, marca dudoso=true. No inventes datos.',
+      'Responde SIEMPRE llamando a la herramienta registrar_planilla, sin texto aparte.',
     ].join('\n');
 
     const resp = await fetch('https://api.anthropic.com/v1/messages', {
@@ -137,10 +138,10 @@ Deno.serve(async (req) => {
       headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
       body: JSON.stringify({
         model: MODELO,
-        max_tokens: 8000,
+        max_tokens: 16000,
         system: instrucciones,
         tools: [tool],
-        tool_choice: { type: 'tool', name: 'registrar_planilla' },
+        tool_choice: { type: 'auto' },
         messages: [
           {
             role: 'user',
