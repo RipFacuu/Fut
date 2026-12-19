@@ -121,14 +121,17 @@ Deno.serve(async (req) => {
           '\nUsa SOLO los equipos y categorias de la planilla elegida, con los nombres exactos.'
         : `Zonas de esta planilla: ${(zs ?? []).map((z) => z.nombre).join(', ')}.\nEquipos posibles (usa SIEMPRE uno de estos nombres exactos, el mas parecido): ${equipos.join(' | ')}.\nCategorias posibles (usa SIEMPRE una de estas exactas): ${categorias.join(' | ')}.`,
       'La fecha suele estar escrita arriba de la planilla (ej: "Fecha 9" o "9na fecha"): devolvela como "Fecha N".',
-      'Cada fila es un partido entre dos equipos, y cada columna es una categoria.',
-      'Los resultados se escriben goles(penales): por ejemplo "2(3)" son 2 goles y 3 penales. Si no hay parentesis, penales = null.',
-      'Una celda puede tener el resultado de cada equipo uno arriba del otro o separados por guion, segun la planilla: el primero es el local (equipo de la izquierda o de arriba).',
+      'FORMATO HABITUAL (planilla de un partido): arriba dice la zona (ej "zona 3-4", usala para elegir la planilla) y la FECHA; abajo dos recuadros LOCAL y VISITANTE con el nombre de cada equipo escrito a mano.',
+      'Despues una tabla RESULTADOS: cada fila es una categoria (ej 2011/12, 2015, "2016 PRINCIPAL", "2016 REVANCHA") y hay columnas GOLES y (PENALES) para el LOCAL y para el VISITANTE. El numero entre parentesis son los penales.',
+      'Las filas que dicen PRINCIPAL o REVANCHA indican el tipo del resultado; "2016 PRINCIPAL" es categoria 2016 tipo principal. Las filas sin esa palabra son tipo principal. Si una fila de categoria esta vacia, no generes resultado.',
+      'Si la planilla trae varias fotos o varios partidos, cada uno va como un partido aparte.',
+      'FORMATO VIEJO (si aparece): cada fila es un partido y cada columna una categoria, resultados como goles(penales), ej "2(3)"; el primero es el local.',
       hayRevancha
-        ? 'En las planillas con revancha una celda con "X/Y" significa resultado del partido PRINCIPAL / resultado del partido de REVANCHA de esa categoria. Genera un resultado tipo "principal" y otro tipo "revancha". Las categorias 2010/11, 2018/19 y 2020/21 solo tienen partido principal.'
-        : 'Todos los resultados son de tipo "principal".',
+        ? 'En el formato viejo, una celda con "X/Y" es PRINCIPAL / REVANCHA de esa categoria.'
+        : 'Si la zona no tiene revancha, todos los resultados son de tipo "principal".',
       'W.O. significa walkover: indica en "wo" que equipo GANA por W.O. y deja goles en null.',
       'Si una fila o partido esta resaltado o subrayado en amarillo, marca resaltado=true (ya fue cargado antes).',
+      'La categoria devolvela con el nombre exacto de la lista dada que corresponda (sin la palabra PRINCIPAL/REVANCHA, que va en tipo).',
       'Si una celda esta vacia o tachada, no generes resultado para esa categoria. Si algo no se lee con claridad, marca dudoso=true. No inventes datos.',
       'Responde SIEMPRE llamando a la herramienta registrar_planilla, sin texto aparte.',
     ].join('\n');
