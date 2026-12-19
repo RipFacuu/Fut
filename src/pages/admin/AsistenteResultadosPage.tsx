@@ -13,7 +13,7 @@ import {
   chatPlanilla,
   datosZonas,
   gruposDeZonas,
-  leerPlanilla,
+  leerPlanillaAuto,
   textoResultado,
 } from '../../services/resultadosService';
 import { cn } from '../../utils/cn';
@@ -33,7 +33,8 @@ const AsistenteResultadosPage: React.FC = () => {
   const { leagues } = useLeague();
   const [ligaId, setLigaId] = useState(1);
   const [datos, setDatos] = useState<{ zonas: Zona[]; categorias: Categoria[]; filas: FilaPosicion[]; yaCargadas: Set<string> } | null>(null);
-  const [grupoIdx, setGrupoIdx] = useState(0);
+  // -1 = detectar automáticamente con la primera foto
+  const [grupoIdx, setGrupoIdx] = useState(-1);
   const [fecha, setFecha] = useState('');
   const [mensajes, setMensajes] = useState<Mensaje[]>([]);
   const [texto, setTexto] = useState('');
@@ -53,7 +54,7 @@ const AsistenteResultadosPage: React.FC = () => {
   }, [ligaId]);
 
   const grupos = useMemo(() => (datos ? gruposDeZonas(datos.zonas) : []), [datos]);
-  const grupo = grupos[grupoIdx];
+  const grupo = grupoIdx >= 0 ? grupos[grupoIdx] : undefined;
   const zonasIds = grupo ? grupo.zonas.map((z) => z.id) : [];
 
   const lineas = useMemo(
@@ -103,11 +104,11 @@ const AsistenteResultadosPage: React.FC = () => {
 
   const agregar = (m: Omit<Mensaje, 'id'>) => setMensajes((prev) => [...prev, { ...m, id: nuevoId() }]);
 
-  const conversar = async (historial: Mensaje[], lect: LecturaPlanilla | null, imgs: string[], probs: string[]) => {
+  const conversar = async (historial: Mensaje[], lect: LecturaPlanilla | null, imgs: string[], probs: string[], zonasConv = zonasIds) => {
     setPensando('Pensando…');
     try {
       const r = await chatPlanilla({
-        zonas: zonasIds,
+        zonas: zonasConv,
         mensajes: historial.filter((m) => !m.error).map((m) => ({ rol: m.rol, texto: m.texto })),
         lectura: lect,
         imagenes: imgs,
@@ -127,7 +128,7 @@ const AsistenteResultadosPage: React.FC = () => {
 
   const enviar = async () => {
     const t = texto.trim();
-    if ((!t && !adjuntos.length) || pensando || !grupo) return;
+    if ((!t && !adjuntos.length) || pensando || !datos) return;
     const fotos = adjuntos;
     setTexto('');
     setAdjuntos([]);
@@ -142,18 +143,26 @@ const AsistenteResultadosPage: React.FC = () => {
         const nuevas = await Promise.all(fotos.map((f) => aBase64(f)));
         const partidos = [...(lectura?.partidos || [])];
         let fechaLeida = fecha;
+        let g = grupo;
         for (const b64 of nuevas) {
-          const l = await leerPlanilla(b64, zonasIds);
+          const { lectura: l, grupo: detectado } = await leerPlanillaAuto(b64, g ? g.zonas.map((z) => z.id) : null, ligaId);
+          if (!g) {
+            const idx = detectado ? grupos.findIndex((x) => x.nombre === detectado.nombre) : -1;
+            if (idx < 0) throw new Error('No pude reconocer de qué zona es la planilla. Elegila arriba y mandá la foto de nuevo.');
+            g = grupos[idx];
+            setGrupoIdx(idx);
+          }
           partidos.push(...l.partidos);
           if (!fechaLeida && l.fecha) fechaLeida = l.fecha;
         }
+        if (!g) return;
         const nuevaLectura = { fecha: fechaLeida || null, partidos };
         const imgs = [...imagenes, ...nuevas].slice(-4);
         setLectura(nuevaLectura);
         setImagenes(imgs);
         if (fechaLeida) setFecha(fechaLeida);
 
-        const prev = armarPreview(nuevaLectura, fechaLeida, grupo.zonas, datos!.categorias, datos!.filas, datos!.yaCargadas);
+        const prev = armarPreview(nuevaLectura, fechaLeida, g.zonas, datos!.categorias, datos!.filas, datos!.yaCargadas);
         const probs = prev
           .filter((l) => !nuevaLectura.partidos[l.partidoIdx].resaltado && (l.problema || nuevaLectura.partidos[l.partidoIdx].resultados[l.resIdx].dudoso))
           .map((l) => {
@@ -166,7 +175,7 @@ const AsistenteResultadosPage: React.FC = () => {
           const n = prev.filter((l) => !nuevaLectura.partidos[l.partidoIdx].resaltado).length;
           agregar({
             rol: 'assistant',
-            texto: `Leí ${nuevaLectura.partidos.length} partidos (${n} resultados para cargar${
+            texto: `${!grupo ? `Es la planilla de ${g.nombre}${fechaLeida ? `, ${fechaLeida}` : ''}. ` : ''}Leí ${nuevaLectura.partidos.length} partidos (${n} resultados para cargar${
               prev.length - n ? `, ${prev.length - n} ya estaban resaltados en amarillo` : ''
             }). No encontré dudas. Revisá el antes → después y confirmá.`,
           });
@@ -174,7 +183,7 @@ const AsistenteResultadosPage: React.FC = () => {
           return;
         }
         // 3) Hay dudas o el admin escribió algo: conversa con la IA
-        await conversar(historial, nuevaLectura, imgs, probs);
+        await conversar(historial, nuevaLectura, imgs, probs, g.zonas.map((z) => z.id));
       } catch (e) {
         agregar({ rol: 'assistant', texto: e instanceof Error ? e.message : 'No pude leer la planilla.', error: true });
         setPensando(null);
@@ -226,11 +235,12 @@ const AsistenteResultadosPage: React.FC = () => {
     }
   };
 
-  const reiniciar = () => {
+  const reiniciar = (mantenerZona = false) => {
     setMensajes([]);
     setLectura(null);
     setImagenes([]);
     setFecha('');
+    if (!mantenerZona) setGrupoIdx(-1);
   };
 
   if (!getAdminToken()) return <p className="p-6 text-slate-600">Volvé a iniciar sesión en el panel para usar esta sección.</p>;
@@ -246,18 +256,19 @@ const AsistenteResultadosPage: React.FC = () => {
           </h1>
           <p className="text-sm text-slate-500">Mandale la foto de la planilla. Te pregunta lo que no entienda y nada se carga hasta que confirmes.</p>
         </div>
-        <button onClick={reiniciar} className="text-sm text-slate-500 flex items-center gap-1 hover:text-slate-800 whitespace-nowrap">
+        <button onClick={() => reiniciar()} className="text-sm text-slate-500 flex items-center gap-1 hover:text-slate-800 whitespace-nowrap">
           <RotateCcw size={14} /> Nueva charla
         </button>
       </div>
 
       <div className="grid gap-2 sm:grid-cols-3 mb-3">
-        <select className="border border-slate-300 rounded-xl px-3 py-2 text-sm" value={ligaId} onChange={(e) => { setLigaId(Number(e.target.value)); setGrupoIdx(0); reiniciar(); }}>
+        <select className="border border-slate-300 rounded-xl px-3 py-2 text-sm" value={ligaId} onChange={(e) => { setLigaId(Number(e.target.value)); reiniciar(); }}>
           {leagues.map((l) => (
             <option key={l.id} value={l.id}>{l.name}</option>
           ))}
         </select>
-        <select className="border border-slate-300 rounded-xl px-3 py-2 text-sm" value={grupoIdx} onChange={(e) => { setGrupoIdx(Number(e.target.value)); reiniciar(); }}>
+        <select className="border border-slate-300 rounded-xl px-3 py-2 text-sm" value={grupoIdx} onChange={(e) => { reiniciar(true); setGrupoIdx(Number(e.target.value)); }}>
+          <option value={-1}>Detectar zona automáticamente</option>
           {grupos.map((g, i) => (
             <option key={g.nombre} value={i}>{g.nombre}</option>
           ))}
@@ -270,9 +281,9 @@ const AsistenteResultadosPage: React.FC = () => {
         {mensajes.length === 0 && (
           <div className="text-center text-sm text-slate-500 py-10">
             <Bot className="mx-auto mb-2 text-slate-300" size={36} />
-            Elegí la planilla arriba y mandame la foto. Podés agregar un mensaje, por ejemplo:
+            Mandame la foto de la planilla: reconozco sola la zona y la fecha. Si querés, agregá un mensaje, por ejemplo:
             <br />
-            <i>"Es la fecha 9, lo subrayado en amarillo ya está cargado"</i>
+            <i>"Lo subrayado en amarillo ya está cargado"</i>
           </div>
         )}
         {mensajes.map((m) => (
@@ -361,7 +372,7 @@ const AsistenteResultadosPage: React.FC = () => {
           </div>
         )}
         <div className="flex items-end gap-2">
-          <label className={cn('p-3 rounded-xl border border-slate-300 bg-white cursor-pointer', (!grupo || pensando) && 'opacity-50 pointer-events-none')} title="Adjuntar foto de la planilla">
+          <label className={cn('p-3 rounded-xl border border-slate-300 bg-white cursor-pointer', (!datos || pensando) && 'opacity-50 pointer-events-none')} title="Adjuntar foto de la planilla">
             <ImagePlus size={20} className="text-navy-800" />
             <input
               type="file"

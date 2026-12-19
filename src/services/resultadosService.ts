@@ -184,9 +184,18 @@ export async function aBase64(file: Blob): Promise<string> {
 }
 
 export async function leerPlanilla(foto: File | string, zonas: number[]): Promise<LecturaPlanilla> {
+  return (await leerPlanillaAuto(foto, zonas, 0)).lectura;
+}
+
+/** Lee la planilla. Si no se pasan zonas, la IA detecta de qué planilla de la liga se trata. */
+export async function leerPlanillaAuto(
+  foto: File | string,
+  zonas: number[] | null,
+  ligaId: number
+): Promise<{ lectura: LecturaPlanilla; grupo: { nombre: string; zonas: number[] } | null }> {
   const imagen = typeof foto === 'string' ? foto : await aBase64(foto);
   const { data, error } = await supabase.functions.invoke('leer-planilla', {
-    body: { token: getAdminToken(), imagen, zonas },
+    body: { token: getAdminToken(), imagen, zonas: zonas && zonas.length ? zonas : null, liga_id: ligaId },
   });
   if (error) {
     let codigo = 'ERROR_IA';
@@ -199,7 +208,7 @@ export async function leerPlanilla(foto: File | string, zonas: number[]): Promis
     throw new Error(MENSAJES[codigo] || 'No se pudo leer la planilla.');
   }
   if (!data?.lectura) throw new Error(MENSAJES.ERROR_IA);
-  return data.lectura as LecturaPlanilla;
+  return { lectura: data.lectura as LecturaPlanilla, grupo: data.grupo || null };
 }
 
 async function codigoError(error: unknown, porDefecto: string): Promise<string> {

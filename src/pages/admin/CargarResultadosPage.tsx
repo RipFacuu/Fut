@@ -12,7 +12,7 @@ import {
   armarPreview,
   datosZonas,
   gruposDeZonas,
-  leerPlanilla,
+  leerPlanillaAuto,
   norm,
   textoResultado,
 } from '../../services/resultadosService';
@@ -23,7 +23,7 @@ const CargarResultadosPage: React.FC = () => {
   const { leagues } = useLeague();
   const [ligaId, setLigaId] = useState(1);
   const [datos, setDatos] = useState<{ zonas: Zona[]; categorias: Categoria[]; filas: FilaPosicion[]; yaCargadas: Set<string> } | null>(null);
-  const [grupoIdx, setGrupoIdx] = useState(0);
+  const [grupoIdx, setGrupoIdx] = useState(-1);
   const [fecha, setFecha] = useState('');
   const [lectura, setLectura] = useState<LecturaPlanilla | null>(null);
   const [incluidos, setIncluidos] = useState<Set<string>>(new Set());
@@ -40,7 +40,7 @@ const CargarResultadosPage: React.FC = () => {
   }, [ligaId]);
 
   const grupos = useMemo(() => (datos ? gruposDeZonas(datos.zonas) : []), [datos]);
-  const grupo = grupos[grupoIdx];
+  const grupo = grupoIdx >= 0 ? grupos[grupoIdx] : undefined;
   const filasGrupo = useMemo(
     () => (datos && grupo ? datos.filas.filter((f) => grupo.zonas.some((z) => z.id === f.zona_id)) : []),
     [datos, grupo]
@@ -63,15 +63,22 @@ const CargarResultadosPage: React.FC = () => {
   const elegirFotos = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const archivos = [...(e.target.files || [])];
     e.target.value = '';
-    if (!archivos.length || !grupo) return;
+    if (!archivos.length || !datos) return;
     setError('');
     setHecho('');
     setLeyendo(true);
     try {
       const partidos = [...(lectura?.partidos || [])];
       let fechaLeida = fecha;
+      let g = grupo;
       for (const a of archivos) {
-        const l = await leerPlanilla(a, grupo.zonas.map((z) => z.id));
+        const { lectura: l, grupo: detectado } = await leerPlanillaAuto(a, g ? g.zonas.map((z) => z.id) : null, ligaId);
+        if (!g) {
+          const idx = detectado ? grupos.findIndex((x) => x.nombre === detectado.nombre) : -1;
+          if (idx < 0) throw new Error('No pude reconocer de qué zona es la planilla. Elegila en "Planilla de" y subí la foto de nuevo.');
+          g = grupos[idx];
+          setGrupoIdx(idx);
+        }
         partidos.push(...l.partidos);
         if (!fechaLeida && l.fecha) fechaLeida = l.fecha;
       }
@@ -79,7 +86,8 @@ const CargarResultadosPage: React.FC = () => {
       const nueva = { fecha: fechaLeida || null, partidos };
       setLectura(nueva);
       // Por defecto se incluyen los válidos que no estaban resaltados en amarillo
-      const prev = armarPreview(nueva, fechaLeida, grupo.zonas, datos!.categorias, datos!.filas, datos!.yaCargadas);
+      if (!g) return;
+      const prev = armarPreview(nueva, fechaLeida, g.zonas, datos!.categorias, datos!.filas, datos!.yaCargadas);
       setIncluidos(new Set(prev.filter((l) => !l.problema && !nueva.partidos[l.partidoIdx].resaltado).map((l) => keyDe(l.partidoIdx, l.resIdx))));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudo leer la planilla.');
@@ -180,7 +188,7 @@ const CargarResultadosPage: React.FC = () => {
         <div className="grid gap-3 sm:grid-cols-3">
           <label className="text-sm">
             <span className="block text-xs font-semibold text-slate-500 mb-1">Liga</span>
-            <select className="w-full border border-slate-300 rounded-xl px-3 py-2.5" value={ligaId} onChange={(e) => { setLigaId(Number(e.target.value)); setGrupoIdx(0); setLectura(null); }}>
+            <select className="w-full border border-slate-300 rounded-xl px-3 py-2.5" value={ligaId} onChange={(e) => { setLigaId(Number(e.target.value)); setGrupoIdx(-1); setLectura(null); }}>
               {leagues.map((l) => (
                 <option key={l.id} value={l.id}>{l.name}</option>
               ))}
@@ -189,6 +197,7 @@ const CargarResultadosPage: React.FC = () => {
           <label className="text-sm">
             <span className="block text-xs font-semibold text-slate-500 mb-1">Planilla de</span>
             <select className="w-full border border-slate-300 rounded-xl px-3 py-2.5" value={grupoIdx} onChange={(e) => { setGrupoIdx(Number(e.target.value)); setLectura(null); }} disabled={!grupos.length}>
+              <option value={-1}>Detectar automáticamente</option>
               {grupos.map((g, i) => (
                 <option key={g.nombre} value={i}>{g.nombre}</option>
               ))}
@@ -199,10 +208,10 @@ const CargarResultadosPage: React.FC = () => {
             <input className="w-full border border-slate-300 rounded-xl px-3 py-2.5" placeholder="Ej: Fecha 9" value={fecha} onChange={(e) => setFecha(e.target.value)} />
           </label>
         </div>
-        <label className={'flex items-center justify-center gap-2 w-full rounded-xl py-3.5 font-semibold cursor-pointer transition-colors ' + (leyendo || !grupo ? 'bg-slate-100 text-slate-400' : 'bg-navy-900 text-white hover:bg-navy-800')}>
+        <label className={'flex items-center justify-center gap-2 w-full rounded-xl py-3.5 font-semibold cursor-pointer transition-colors ' + (leyendo || !datos ? 'bg-slate-100 text-slate-400' : 'bg-navy-900 text-white hover:bg-navy-800')}>
           {leyendo ? <Loader2 className="animate-spin" size={18} /> : <Camera size={18} />}
           {leyendo ? 'Leyendo planilla… (puede tardar un minuto)' : lectura ? 'Agregar otra foto de la misma planilla' : 'Subir foto(s) de la planilla'}
-          <input type="file" accept="image/*" multiple className="hidden" onChange={elegirFotos} disabled={leyendo || !grupo} />
+          <input type="file" accept="image/*" multiple className="hidden" onChange={elegirFotos} disabled={leyendo || !datos} />
         </label>
         {error && <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm">{error}</div>}
         {hecho && (
