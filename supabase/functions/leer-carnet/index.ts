@@ -21,9 +21,10 @@ const herramienta = {
       nombre: { type: ['string', 'null'] },
       escuela: { type: ['string', 'null'], description: 'Escuela o club, copiado EXACTO de la lista dada si coincide' },
       fecha_nacimiento: { type: ['string', 'null'], description: 'Fecha de nacimiento escrita en el carnet, formato YYYY-MM-DD' },
-      dudoso: { type: 'boolean', description: 'true si algun dato no se lee con claridad' },
+      dni: { type: ['string', 'null'], description: 'Numero de DNI escrito en el carnet, solo digitos' },
+      dudoso: { type: 'boolean', description: 'true si el DNI o la fecha de nacimiento no se leen con total claridad' },
     },
-    required: ['es_carnet', 'apellido', 'nombre', 'escuela', 'fecha_nacimiento', 'dudoso'],
+    required: ['es_carnet', 'apellido', 'nombre', 'escuela', 'fecha_nacimiento', 'dni', 'dudoso'],
   },
 };
 
@@ -47,10 +48,10 @@ Deno.serve(async (req) => {
         max_tokens: 2000,
         system: [
           'Lees carnets de una liga de futbol infantil de Argentina (Liga Participando). Muchos estan completados a mano.',
-          'Devolve apellido, nombre, escuela/club y fecha de nacimiento tal como estan escritos. Nombres con mayuscula inicial.',
+          'Devolve apellido, nombre, escuela/club, fecha de nacimiento y numero de DNI tal como estan escritos. Nombres con mayuscula inicial.',
           `Escuelas posibles (usa el nombre exacto de la que coincida, o null si ninguna): ${escuelas.join(' | ')}.`,
           'La fecha puede estar como DD/MM/AA o DD/MM/AAAA: devolvela como YYYY-MM-DD (anios de 2 digitos son 20XX).',
-          'Si algo no se lee con claridad marca dudoso=true; si un dato no aparece, null. No inventes datos.',
+          'Si el DNI o la fecha no se leen con total claridad marca dudoso=true (es importante: con esto se define la categoria del chico). Si un dato no aparece, null. No inventes datos.',
           'Responde SIEMPRE llamando a la herramienta, sin texto aparte.',
         ].join('\n'),
         tools: [herramienta],
@@ -72,9 +73,20 @@ Deno.serve(async (req) => {
     const uso = data.content?.find((c: { type: string }) => c.type === 'tool_use');
     if (!uso) { console.error('sin tool_use', JSON.stringify(data).slice(0, 300)); return json({ error: 'ERROR_IA' }, 502); }
     const l = uso.input as Record<string, unknown>;
-    const fecha = typeof l.fecha_nacimiento === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(l.fecha_nacimiento) ? l.fecha_nacimiento : null;
+    const fecha = typeof l.fecha_nacimiento === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(l.fecha_nacimiento) && !isNaN(Date.parse(l.fecha_nacimiento)) ? l.fecha_nacimiento : null;
+    const dni = typeof l.dni === 'string' ? l.dni.replace(/\D/g, '') : '';
     const escuela = typeof l.escuela === 'string' && escuelas.includes(l.escuela) ? l.escuela : null;
-    return json({ ok: true, carnet: { es_carnet: !!l.es_carnet, apellido: l.apellido || null, nombre: l.nombre || null, escuela, fecha_nacimiento: fecha, dudoso: !!l.dudoso } });
+    const nombre = typeof l.nombre === 'string' && l.nombre.trim() ? l.nombre.trim().slice(0, 80) : null;
+    const apellido = typeof l.apellido === 'string' && l.apellido.trim() ? l.apellido.trim().slice(0, 80) : null;
+    // Si se leyó todo claro, se guarda la lectura en el servidor: la inscripción toma DNI y fecha de acá (no del formulario)
+    let lectura_id: string | null = null;
+    const anio = fecha ? Number(fecha.slice(0, 4)) : 0;
+    if (l.es_carnet && !l.dudoso && fecha && anio >= 1990 && new Date(fecha) <= new Date() && /^\d{7,8}$/.test(dni) && apellido) {
+      const { data: ins, error } = await sb.from('lecturas_carnet').insert({ dni, fecha, nombre, apellido, escuela }).select('id').single();
+      if (error) console.error('lectura', error.message);
+      lectura_id = ins?.id ?? null;
+    }
+    return json({ ok: true, carnet: { es_carnet: !!l.es_carnet, apellido, nombre, escuela, fecha_nacimiento: fecha, dni: dni || null, dudoso: !!l.dudoso, lectura_id } });
   } catch (e) {
     console.error(e);
     return json({ error: 'ERROR' }, 400);

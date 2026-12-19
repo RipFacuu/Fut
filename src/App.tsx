@@ -13,6 +13,7 @@ import { clearAllCache } from './hooks/useDataLoader';
 const InscripcionPage = lazy(() => import('./pages/InscripcionPage'));
 const EscuelaPage = lazy(() => import('./pages/EscuelaPage'));
 const EscuelasPage = lazy(() => import('./pages/admin/EscuelasPage'));
+const JugadoresPage = lazy(() => import('./pages/admin/JugadoresPage'));
 const CargarResultadosPage = lazy(() => import('./pages/admin/CargarResultadosPage'));
 const AsistenteResultadosPage = lazy(() => import('./pages/admin/AsistenteResultadosPage'));
 const TeamsPage = lazy(() => import('./pages/admin/TeamsPage'));
@@ -64,6 +65,7 @@ const App: React.FC = () => {
                   <Route path="categories" element={<CategoriesPage />} />
                   <Route path="zones" element={<ZonesPage />} />
                   <Route path="escuelas" element={<EscuelasPage />} />
+                  <Route path="jugadores" element={<JugadoresPage />} />
                   <Route path="cargar-resultados" element={<CargarResultadosPage />} />
                   <Route path="asistente" element={<AsistenteResultadosPage />} />
                   <Route path="courses" element={<Navigate to="/admin/escuelas" replace />} />

@@ -144,6 +144,19 @@ const AdminDashboard: React.FC = () => {
                   <School size={18} />
                   <span>Escuelas</span>
                 </NavLink>
+
+                <NavLink
+                  to="/admin/jugadores"
+                  className={({ isActive }) => cn(
+                    "flex items-center space-x-3 px-3 py-2 rounded-md text-sm transition-colors",
+                    isActive
+                      ? "bg-primary-50 text-primary-700"
+                      : "text-gray-700 hover:bg-gray-50"
+                  )}
+                >
+                  <Users size={18} />
+                  <span>Jugadores</span>
+                </NavLink>
                 
                 <NavLink
                   to="/admin/flyers"

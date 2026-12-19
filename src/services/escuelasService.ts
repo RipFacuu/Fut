@@ -42,6 +42,7 @@ export interface Jugador {
   mundialito: boolean;
   verificado: boolean;
   fecha_carnet: string | null;
+  origen_datos: 'dni' | 'carnet';
 }
 
 export interface EscuelaSession {
@@ -62,7 +63,8 @@ const MENSAJES: Record<string, string> = {
   YA_INSCRIPTO: 'Este DNI ya está inscripto en esa escuela.',
   FOTO_INVALIDA: 'No se pudo guardar la foto. Probá de nuevo.',
   FICHA_INCOMPLETA: 'Faltan datos en la ficha médica. Revisala y volvé a enviar.',
-  DNI_REQUERIDO: 'Falta escanear el DNI del jugador: la fecha de nacimiento se toma del DNI.',
+  NO_ENCONTRADO: 'No se encontró el jugador.',
+  DNI_REQUERIDO: 'Falta la foto del carnet del año pasado o del DNI del jugador: la fecha de nacimiento se toma de ahí.',
   JUGADOR_NO_ENCONTRADO: 'No se encontró el jugador.',
 };
 
@@ -131,7 +133,7 @@ export async function inscribirJugador(datos: {
   ficha?: FichaMedica;
   docPath?: string | null;
   codigoDni?: string | null;
-  fechaCarnet?: string | null;
+  lecturaCarnet?: string | null;
 }): Promise<void> {
   await rpc('inscribir_jugador', {
     p_escuela_id: datos.escuelaId,
@@ -146,7 +148,7 @@ export async function inscribirJugador(datos: {
     p_ficha: datos.ficha ?? null,
     p_doc_path: datos.docPath ?? null,
     p_codigo_dni: datos.codigoDni ?? null,
-    p_fecha_carnet: datos.fechaCarnet ?? null,
+    p_lectura_carnet: datos.lecturaCarnet ?? null,
   });
 }
 
@@ -258,7 +260,9 @@ export type CarnetLeido = {
   nombre: string | null;
   escuela: string | null;
   fecha_nacimiento: string | null;
+  dni: string | null;
   dudoso: boolean;
+  lectura_id: string | null;
 };
 
 /** Lee con IA un carnet viejo escrito a mano. Devuelve null si la IA no está disponible o falla. */
@@ -278,4 +282,25 @@ export async function leerCarnetIA(archivo: Blob): Promise<CarnetLeido | null> {
   } catch {
     return null;
   }
+}
+
+export type JugadorAdmin = {
+  id: number;
+  escuela: string;
+  nombre: string;
+  apellido: string;
+  dni: string;
+  fecha_nacimiento: string;
+  origen_datos: 'dni' | 'carnet';
+  fecha_carnet: string | null;
+  tiene_documento: boolean;
+  estado: string;
+};
+
+export async function adminBuscarJugadores(q: string): Promise<JugadorAdmin[]> {
+  return rpc<JugadorAdmin[]>('admin_buscar_jugadores', { p_q: q });
+}
+
+export async function adminCorregirJugador(id: number, datos: { nombre: string; apellido: string; dni: string; fecha: string }): Promise<void> {
+  await rpc('admin_corregir_jugador', { p_id: id, p_nombre: datos.nombre, p_apellido: datos.apellido, p_dni: datos.dni, p_fecha: datos.fecha });
 }

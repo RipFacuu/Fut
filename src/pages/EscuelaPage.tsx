@@ -423,7 +423,7 @@ const PanelEscuela: React.FC<{ session: EscuelaSession; onSalir: () => void }> =
                   </p>
                   {j.verificado ? (
                     <p className="inline-flex items-center gap-1 text-[11px] font-bold text-green-700 bg-green-50 border border-green-200 rounded-full px-2 py-0.5 my-0.5">
-                      <ShieldCheck size={12} /> Verificado con DNI
+                      <ShieldCheck size={12} /> {j.origen_datos === 'carnet' ? 'Datos del carnet anterior' : 'Verificado con DNI'}
                     </p>
                   ) : (
                     <p className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-700 bg-amber-50 border border-amber-200 rounded-full px-2 py-0.5 my-0.5">
