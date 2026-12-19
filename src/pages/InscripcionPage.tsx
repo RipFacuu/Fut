@@ -316,10 +316,10 @@ const InscripcionPage: React.FC = () => {
             </div>
           )}
           <div className="grid gap-3 sm:grid-cols-2">
-            <input className={inputCls + (bloqueado ? lockCls : '')} placeholder="Nombre *" value={form.nombre} onChange={set('nombre')} readOnly={bloqueado} required />
-            <input className={inputCls + (bloqueado ? lockCls : '')} placeholder="Apellido *" value={form.apellido} onChange={set('apellido')} readOnly={bloqueado} required />
+            <input className={(bloqueado ? inputCls.replace('bg-white', '') + lockCls : inputCls)} placeholder="Nombre *" value={form.nombre} onChange={set('nombre')} readOnly={bloqueado} required />
+            <input className={(bloqueado ? inputCls.replace('bg-white', '') + lockCls : inputCls)} placeholder="Apellido *" value={form.apellido} onChange={set('apellido')} readOnly={bloqueado} required />
             <input
-              className={inputCls + (bloqueado ? lockCls : '')}
+              className={(bloqueado ? inputCls.replace('bg-white', '') + lockCls : inputCls)}
               placeholder="DNI (solo números) *"
               inputMode="numeric"
               value={form.dni}
@@ -331,7 +331,7 @@ const InscripcionPage: React.FC = () => {
               <label className="block text-xs font-semibold text-slate-500 mb-1 ml-1">Fecha de nacimiento</label>
               <input
                 type="date"
-                className={inputCls + (bloqueado ? lockCls : '')}
+                className={(bloqueado ? inputCls.replace('bg-white', '') + lockCls : inputCls)}
                 value={form.fechaNacimiento}
                 onChange={set('fechaNacimiento')}
                 readOnly={bloqueado}
