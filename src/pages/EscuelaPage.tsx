@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Check, X, LogOut, Search, Phone, School, User, Trash2, CreditCard, Printer, Loader2, HeartPulse, AlertTriangle, FileImage, ChevronDown, ChevronLeft, ChevronRight, Globe } from 'lucide-react';
+import { Check, X, LogOut, Search, Phone, School, User, Trash2, CreditCard, Printer, Loader2, HeartPulse, AlertTriangle, FileImage, ChevronDown, ChevronLeft, ChevronRight, Globe, ShieldCheck } from 'lucide-react';
 import { descargarListaMundialito } from '../utils/listaMundialito';
 import { antecedentesPositivos, descargarFichaPdf, tieneAlertaMedica } from '../utils/fichaMedica';
 import {
@@ -25,12 +25,13 @@ import { DatosCarnet, descargarCarnetsPdf, generarFrenteCarnet } from '../utils/
 const inputCls =
   'w-full bg-white border border-slate-300 rounded-xl px-3.5 py-3 text-[15px] text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-navy-500 focus:ring-2 focus:ring-navy-100';
 
-const ESTADOS: { key: EstadoJugador | 'todos' | 'mundialito'; label: string }[] = [
+const ESTADOS: { key: EstadoJugador | 'todos' | 'mundialito' | 'sin_verificar'; label: string }[] = [
   { key: 'pendiente', label: 'Pendientes' },
   { key: 'aprobado', label: 'Aprobados' },
   { key: 'rechazado', label: 'Rechazados' },
   { key: 'todos', label: 'Todos' },
   { key: 'mundialito', label: 'Mundialito' },
+  { key: 'sin_verificar', label: 'A revisar' },
 ];
 
 const MESES = ['ENE', 'FEB', 'MAR', 'ABR', 'MAY', 'JUN', 'JUL', 'AGO', 'SEP', 'OCT', 'NOV', 'DIC'];
@@ -132,7 +133,7 @@ const PanelEscuela: React.FC<{ session: EscuelaSession; onSalir: () => void }> =
   const [jugadores, setJugadores] = useState<Jugador[]>([]);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState('');
-  const [filtro, setFiltro] = useState<EstadoJugador | 'todos' | 'mundialito'>('pendiente');
+  const [filtro, setFiltro] = useState<EstadoJugador | 'todos' | 'mundialito' | 'sin_verificar'>('pendiente');
   const [anio, setAnio] = useState(anioInicial);
   const [cuotas, setCuotas] = useState<Record<number, number[]>>({});
   const [abiertas, setAbiertas] = useState<Set<number>>(new Set());
@@ -262,10 +263,11 @@ const PanelEscuela: React.FC<{ session: EscuelaSession; onSalir: () => void }> =
   };
 
   const conteo = useMemo(() => {
-    const c: Record<string, number> = { pendiente: 0, aprobado: 0, rechazado: 0, todos: jugadores.length, mundialito: 0 };
+    const c: Record<string, number> = { pendiente: 0, aprobado: 0, rechazado: 0, todos: jugadores.length, mundialito: 0, sin_verificar: 0 };
     jugadores.forEach((j) => {
       c[j.estado] += 1;
       if (j.mundialito) c.mundialito += 1;
+      if (!j.verificado) c.sin_verificar += 1;
     });
     return c;
   }, [jugadores]);
@@ -274,7 +276,7 @@ const PanelEscuela: React.FC<{ session: EscuelaSession; onSalir: () => void }> =
     const q = busqueda.trim().toLowerCase();
     return jugadores.filter(
       (j) =>
-        (filtro === 'todos' || (filtro === 'mundialito' ? j.mundialito : j.estado === filtro)) &&
+        (filtro === 'todos' || (filtro === 'mundialito' ? j.mundialito : filtro === 'sin_verificar' ? !j.verificado : j.estado === filtro)) &&
         (!q || `${j.nombre} ${j.apellido} ${j.dni}`.toLowerCase().includes(q))
     );
   }, [jugadores, filtro, busqueda]);
@@ -416,6 +418,15 @@ const PanelEscuela: React.FC<{ session: EscuelaSession; onSalir: () => void }> =
                   <p className="text-sm text-gray-500">
                     DNI {j.dni} · {formatoFecha(j.fecha_nacimiento)} · Categoría {j.fecha_nacimiento.slice(0, 4)}
                   </p>
+                  {j.verificado ? (
+                    <p className="inline-flex items-center gap-1 text-[11px] font-bold text-green-700 bg-green-50 border border-green-200 rounded-full px-2 py-0.5 my-0.5">
+                      <ShieldCheck size={12} /> Verificado con DNI
+                    </p>
+                  ) : (
+                    <p className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-700 bg-amber-50 border border-amber-200 rounded-full px-2 py-0.5 my-0.5">
+                      <AlertTriangle size={12} /> Cargado a mano · revisar
+                    </p>
+                  )}
                   <p className="text-sm text-gray-500 flex items-center gap-1">
                     <Phone size={13} /> {j.tutor_nombre} ·{' '}
                     <a

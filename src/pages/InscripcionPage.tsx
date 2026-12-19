@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { CheckCircle2, Camera, ScanLine, Loader2, CreditCard, ShieldCheck, HeartPulse, Image as ImageIcon } from 'lucide-react';
+import { CheckCircle2, Camera, ScanLine, Loader2, CreditCard, ShieldCheck, HeartPulse, Image as ImageIcon, Lock } from 'lucide-react';
 import { ANTECEDENTES, DECLARACION, FichaMedica, fichaVacia } from '../utils/fichaMedica';
 import { leerDni, comprimirFoto, comprimirDocumento } from '../utils/dni';
 import CarnetModal from '../components/CarnetModal';
@@ -9,6 +9,8 @@ import { EscuelaPublica, escuelasPublicas, inscribirJugador, subirFotoJugador } 
 
 const inputCls =
   'w-full bg-white border border-slate-300 rounded-xl px-3.5 py-3 text-[15px] text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-navy-500 focus:ring-2 focus:ring-navy-100';
+
+const lockCls = ' bg-slate-100 text-slate-600 cursor-not-allowed';
 
 const Paso: React.FC<{ n: number; titulo: string; children: React.ReactNode }> = ({ n, titulo, children }) => (
   <section data-reveal className="bg-white rounded-2xl p-4 sm:p-6 shadow-[0_1px_2px_rgba(15,23,42,.06),0_8px_24px_rgba(15,23,42,.05)]">
@@ -56,7 +58,11 @@ const InscripcionPage: React.FC = () => {
 
   const [documento, setDocumento] = useState<File | null>(null);
   const [docPreview, setDocPreview] = useState<string | null>(null);
+  // Código del DNI leído: los datos del chico quedan bloqueados y el servidor los vuelve a tomar de acá
+  const [codigoDni, setCodigoDni] = useState<string | null>(null);
+  const bloqueado = !!codigoDni;
   const quitarDocumento = () => {
+    setCodigoDni(null);
     setDocumento(null);
     setDocPreview((prev) => {
       if (prev) URL.revokeObjectURL(prev);
@@ -77,6 +83,7 @@ const InscripcionPage: React.FC = () => {
     });
     setEscaneando(true);
     setDniMsg(null);
+    setCodigoDni(null);
     try {
       const datos = await leerDni(archivo, (etapa) => setEtapaLectura(etapa));
       if (datos?.origen === 'manuscrito') {
@@ -85,7 +92,8 @@ const InscripcionPage: React.FC = () => {
           texto: 'Guardamos la foto del carnet, pero los datos están escritos a mano y no los podemos leer. Completalos a mano abajo.',
         });
       } else if (datos) {
-        const { escuela, origen, ...campos } = datos;
+        const { escuela, origen, codigo, ...campos } = datos;
+        if (origen === 'codigo' && codigo) setCodigoDni(codigo);
         setForm((f) => {
           const nuevo = { ...f, ...campos };
           // Si viene de un carnet, intentamos elegir la escuela
@@ -178,7 +186,7 @@ const InscripcionPage: React.FC = () => {
       if (!foto) throw new Error('Falta la foto del jugador.');
       const fotoPath = await subirFotoJugador(await comprimirFoto(foto));
       const docPath = documento ? await subirFotoJugador(await comprimirDocumento(documento)) : null;
-      await inscribirJugador({ ...form, escuelaId: Number(form.escuelaId), fotoPath, ficha, docPath });
+      await inscribirJugador({ ...form, escuelaId: Number(form.escuelaId), fotoPath, ficha, docPath, codigoDni });
       const escuela = escuelas.find((x) => x.id === Number(form.escuelaId))?.nombre ?? '';
       setListo({
         jugador: `${form.nombre} ${form.apellido}`,
@@ -298,24 +306,35 @@ const InscripcionPage: React.FC = () => {
               </button>
             </div>
           )}
+          {bloqueado && (
+            <div className="flex items-start gap-2 rounded-xl bg-green-50 border border-green-200 p-3 text-sm text-green-800">
+              <Lock size={16} className="flex-shrink-0 mt-0.5" />
+              <span>
+                <b>Datos tomados del DNI.</b> El nombre, el DNI y la fecha de nacimiento no se pueden modificar. Si hay un error,
+                tocá “Quitar” en el documento y cargalo de nuevo.
+              </span>
+            </div>
+          )}
           <div className="grid gap-3 sm:grid-cols-2">
-            <input className={inputCls} placeholder="Nombre *" value={form.nombre} onChange={set('nombre')} required />
-            <input className={inputCls} placeholder="Apellido *" value={form.apellido} onChange={set('apellido')} required />
+            <input className={inputCls + (bloqueado ? lockCls : '')} placeholder="Nombre *" value={form.nombre} onChange={set('nombre')} readOnly={bloqueado} required />
+            <input className={inputCls + (bloqueado ? lockCls : '')} placeholder="Apellido *" value={form.apellido} onChange={set('apellido')} readOnly={bloqueado} required />
             <input
-              className={inputCls}
+              className={inputCls + (bloqueado ? lockCls : '')}
               placeholder="DNI (solo números) *"
               inputMode="numeric"
               value={form.dni}
               onChange={set('dni')}
+              readOnly={bloqueado}
               required
             />
             <div>
               <label className="block text-xs font-semibold text-slate-500 mb-1 ml-1">Fecha de nacimiento</label>
               <input
                 type="date"
-                className={inputCls}
+                className={inputCls + (bloqueado ? lockCls : '')}
                 value={form.fechaNacimiento}
                 onChange={set('fechaNacimiento')}
+                readOnly={bloqueado}
                 required
                 aria-label="Fecha de nacimiento"
               />

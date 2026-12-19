@@ -40,6 +40,7 @@ export interface Jugador {
   ficha_medica: FichaMedica | null;
   tiene_documento: boolean;
   mundialito: boolean;
+  verificado: boolean;
 }
 
 export interface EscuelaSession {
@@ -127,6 +128,7 @@ export async function inscribirJugador(datos: {
   fotoPath?: string | null;
   ficha?: FichaMedica;
   docPath?: string | null;
+  codigoDni?: string | null;
 }): Promise<void> {
   await rpc('inscribir_jugador', {
     p_escuela_id: datos.escuelaId,
@@ -140,6 +142,7 @@ export async function inscribirJugador(datos: {
     p_foto_path: datos.fotoPath ?? null,
     p_ficha: datos.ficha ?? null,
     p_doc_path: datos.docPath ?? null,
+    p_codigo_dni: datos.codigoDni ?? null,
   });
 }
 

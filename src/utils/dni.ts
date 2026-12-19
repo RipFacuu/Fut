@@ -76,6 +76,8 @@ async function reducir(file: Blob, maxLado: number, calidad = 0.85): Promise<Blo
 export interface DatosLeidos extends Partial<DatosDni> {
   escuela?: string;
   origen: 'codigo' | 'texto' | 'manuscrito';
+  /** Texto original del código del DNI (el servidor vuelve a leer los datos de acá) */
+  codigo?: string;
 }
 
 // ---------- Lectura del texto (DNI digital, DNI nuevo, carnet del año pasado) ----------
@@ -329,7 +331,7 @@ export async function leerDni(foto: File, onEtapa?: (etapa: 'codigo' | 'texto') 
     for (const r of res) {
       if (!r.isValid) continue;
       const datos = parsearDni(r.text);
-      if (datos) return { ...datos, origen: 'codigo' };
+      if (datos) return { ...datos, origen: 'codigo', codigo: r.text };
       const libre = parsearTextoLibre(r.text.replace(/[@|;]/g, '\n'));
       if (libre.dni && libre.fechaNacimiento && libre.apellido) return { ...libre, origen: 'codigo' };
     }
