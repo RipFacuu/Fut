@@ -162,7 +162,12 @@ const InscripcionPage: React.FC = () => {
           if (match) nuevo.escuelaId = String(match.id);
           return nuevo;
         });
-        setDniMsg({ ok: true, texto: 'Listo, tomamos los datos del carnet. Si el nombre tiene algún error lo podés corregir; si la fecha o el DNI están mal, avisale a tu escuela.' });
+        setDniMsg({
+          ok: true,
+          texto: ia.dudoso
+            ? 'Tomamos los datos del carnet. Revisá que la fecha y el DNI estén bien: si algo está mal, sacale otra foto más clara o avisale a tu escuela.'
+            : 'Listo, tomamos los datos del carnet. Si el nombre tiene algún error lo podés corregir; si la fecha o el DNI están mal, avisale a tu escuela.',
+        });
         return;
       }
       // No se pudo leer: si había datos de otro documento, se borran para no mezclar chicos

@@ -477,7 +477,7 @@ const PanelEscuela: React.FC<{ session: EscuelaSession; onSalir: () => void }> =
                     </p>
                   ) : (
                     <p className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-700 bg-amber-50 border border-amber-200 rounded-full px-2 py-0.5 my-0.5">
-                      <AlertTriangle size={12} /> Cargado a mano · revisar
+                      <AlertTriangle size={12} /> {j.origen_datos === 'carnet' ? 'Leído del carnet · revisar fecha y DNI' : 'Cargado a mano · revisar'}
                     </p>
                   )}
                   {j.fecha_carnet && j.fecha_carnet !== j.fecha_nacimiento && (
