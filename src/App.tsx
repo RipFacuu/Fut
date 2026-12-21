@@ -1,5 +1,6 @@
 import React, { lazy, Suspense, useEffect } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
+import ErrorDeCarga from './components/ErrorDeCarga';
 import { AuthProvider } from './contexts/AuthContext';
 import { LeagueProvider } from './contexts/LeagueContext';
 import Layout from './components/Layout';
@@ -42,6 +43,7 @@ const App: React.FC = () => {
     <AuthProvider>
       <LeagueProvider>
           <Router future={{ v7_relativeSplatPath: true }}>
+            <ErrorDeCarga>
             <Suspense fallback={<Cargando />}>
             <Routes>
               <Route path="/" element={<Layout />}>
@@ -77,6 +79,7 @@ const App: React.FC = () => {
               {/* Rutas de usuario (fuera del Layout para evitar el header admin) */}
             </Routes>
             </Suspense>
+            </ErrorDeCarga>
           </Router>
       </LeagueProvider>
     </AuthProvider>
