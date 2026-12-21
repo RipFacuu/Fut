@@ -140,7 +140,7 @@ const InscripcionPage: React.FC = () => {
       const apellido = (ia?.es_carnet && ia.apellido) || (!manuscrito && datos?.apellido) || '';
       const escuelaLeida = (ia?.es_carnet && ia.escuela) || (!manuscrito && datos?.escuela) || '';
       setForm((f) => {
-        const nuevo = { ...f, nombre: f.nombre || nombre, apellido: f.apellido || apellido };
+        const nuevo = { ...f, nombre: nombre || f.nombre, apellido: apellido || f.apellido };
         const match = escuelaLeida && !f.escuelaId ? buscarEscuela(escuelaLeida) : undefined;
         if (match) nuevo.escuelaId = String(match.id);
         return nuevo;
@@ -350,8 +350,9 @@ const InscripcionPage: React.FC = () => {
             </div>
           )}
           <div className="grid gap-3 sm:grid-cols-2">
-            <input className={inputCls} placeholder="Nombre *" value={form.nombre} onChange={set('nombre')} required />
-            <input className={inputCls} placeholder="Apellido *" value={form.apellido} onChange={set('apellido')} required />
+            {/* Sin autocompletar: el celular ponía el nombre del padre en lugar del del chico */}
+            <input className={inputCls} placeholder="Nombre del jugador *" value={form.nombre} onChange={set('nombre')} required autoComplete="off" name="jugador-nom" data-lpignore="true" />
+            <input className={inputCls} placeholder="Apellido del jugador *" value={form.apellido} onChange={set('apellido')} required autoComplete="off" name="jugador-ape" data-lpignore="true" />
             <input
               className={inputCls.replace('bg-white', '') + lockCls}
               placeholder="DNI: se completa al escanear"
