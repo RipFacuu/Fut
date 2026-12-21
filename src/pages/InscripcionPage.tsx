@@ -63,7 +63,11 @@ const InscripcionPage: React.FC = () => {
   // Lectura del carnet viejo guardada en el servidor: también bloquea DNI y fecha
   const [lecturaCarnet, setLecturaCarnet] = useState<string | null>(null);
   const bloqueado = !!codigoDni || !!lecturaCarnet;
+  // Nombre tomado del documento: queda bloqueado (así el autocompletar del celular no lo pisa) hasta que tocan "Corregir nombre"
+  const [nombreBloqueado, setNombreBloqueado] = useState(false);
+
   const quitarDocumento = () => {
+    setNombreBloqueado(false);
     setCodigoDni(null);
     setLecturaCarnet(null);
     setForm((f) => ({ ...f, dni: '', fechaNacimiento: '' }));
@@ -111,6 +115,7 @@ const InscripcionPage: React.FC = () => {
           return nuevo;
         });
         setCodigoDni(codigo!);
+        if (campos.nombre || campos.apellido) setNombreBloqueado(true);
         setDniMsg({ ok: true, texto: 'Listo, tomamos los datos del DNI. Si el nombre tiene algún error, lo podés corregir.' });
         return;
       }
@@ -126,6 +131,7 @@ const InscripcionPage: React.FC = () => {
           return;
         }
         setLecturaCarnet(ia.lectura_id);
+        if (ia.nombre || ia.apellido) setNombreBloqueado(true);
         setForm((f) => {
           const nuevo = { ...f, nombre: ia.nombre || f.nombre, apellido: ia.apellido || f.apellido, dni: ia.dni || '', fechaNacimiento: ia.fecha_nacimiento || '' };
           const match = ia.escuela && !f.escuelaId ? buscarEscuela(ia.escuela) : undefined;
@@ -235,6 +241,7 @@ const InscripcionPage: React.FC = () => {
           pendiente: true,
         },
       });
+      setNombreBloqueado(false);
       setForm({ ...vacio, escuelaId: form.escuelaId, tutorNombre: form.tutorNombre, tutorTelefono: form.tutorTelefono, tutorEmail: form.tutorEmail });
       setFicha(fichaVacia());
       quitarDocumento();
@@ -351,8 +358,13 @@ const InscripcionPage: React.FC = () => {
           )}
           <div className="grid gap-3 sm:grid-cols-2">
             {/* Sin autocompletar: el celular ponía el nombre del padre en lugar del del chico */}
-            <input className={inputCls} placeholder="Nombre del jugador *" value={form.nombre} onChange={set('nombre')} required autoComplete="off" name="jugador-nom" data-lpignore="true" />
-            <input className={inputCls} placeholder="Apellido del jugador *" value={form.apellido} onChange={set('apellido')} required autoComplete="off" name="jugador-ape" data-lpignore="true" />
+            <input className={nombreBloqueado ? inputCls.replace('bg-white', '') + lockCls : inputCls} placeholder="Nombre del jugador *" value={form.nombre} onChange={set('nombre')} readOnly={nombreBloqueado} required autoComplete="off" name="jugador-nom" data-lpignore="true" />
+            <input className={nombreBloqueado ? inputCls.replace('bg-white', '') + lockCls : inputCls} placeholder="Apellido del jugador *" value={form.apellido} onChange={set('apellido')} readOnly={nombreBloqueado} required autoComplete="off" name="jugador-ape" data-lpignore="true" />
+            {nombreBloqueado && (
+              <button type="button" onClick={() => setNombreBloqueado(false)} className="-mt-1 text-xs font-semibold text-navy-800 underline self-start">
+                ¿El nombre tiene un error? Corregir nombre
+              </button>
+            )}
             <input
               className={inputCls.replace('bg-white', '') + lockCls}
               placeholder="DNI: se completa al escanear"
