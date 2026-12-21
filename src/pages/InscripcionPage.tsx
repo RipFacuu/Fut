@@ -77,9 +77,9 @@ const InscripcionPage: React.FC = () => {
       return null;
     });
   };
-  // Otro chico: se borra todo lo del anterior (menos la escuela y el tutor)
+  // Otro chico: se borra todo lo del anterior, también los datos del padre (queda solo la escuela)
   const limpiarJugador = () => {
-    setForm((f) => ({ ...f, nombre: '', apellido: '', dni: '', fechaNacimiento: '' }));
+    setForm((f) => ({ ...vacio, escuelaId: f.escuelaId }));
     setNombreBloqueado(false);
     setCodigoDni(null);
     setLecturaCarnet(null);
@@ -267,7 +267,7 @@ const InscripcionPage: React.FC = () => {
         },
       });
       setNombreBloqueado(false);
-      setForm({ ...vacio, escuelaId: form.escuelaId, tutorNombre: form.tutorNombre, tutorTelefono: form.tutorTelefono, tutorEmail: form.tutorEmail });
+      setForm({ ...vacio, escuelaId: form.escuelaId });
       setFicha(fichaVacia());
       quitarDocumento();
       setFoto(null);
@@ -455,6 +455,9 @@ const InscripcionPage: React.FC = () => {
               value={form.tutorNombre}
               onChange={set('tutorNombre')}
               required
+              autoComplete="off"
+              name="tutor-nom"
+              data-lpignore="true"
             />
             <input
               className={inputCls}
@@ -463,6 +466,8 @@ const InscripcionPage: React.FC = () => {
               value={form.tutorTelefono}
               onChange={set('tutorTelefono')}
               required
+              autoComplete="off"
+              name="tutor-tel"
             />
             <input
               className={inputCls + ' sm:col-span-2'}
@@ -470,6 +475,8 @@ const InscripcionPage: React.FC = () => {
               placeholder="Email (opcional)"
               value={form.tutorEmail}
               onChange={set('tutorEmail')}
+              autoComplete="off"
+              name="tutor-mail"
             />
           </div>
         </Paso>
