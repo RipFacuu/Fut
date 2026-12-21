@@ -1,5 +1,4 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
 import { CheckCircle2, Camera, ScanLine, Loader2, CreditCard, ShieldCheck, HeartPulse, Image as ImageIcon, Lock } from 'lucide-react';
 import { ANTECEDENTES, DECLARACION, FichaMedica, fichaVacia } from '../utils/fichaMedica';
 import { leerDni, comprimirFoto, comprimirDocumento } from '../utils/dni';
@@ -593,13 +592,8 @@ const InscripcionPage: React.FC = () => {
         )}
       </form>
 
-      <p className="flex items-center justify-center gap-1.5 text-xs text-slate-400 mt-4">
+      <p className="flex items-center justify-center gap-1.5 text-xs text-slate-400 mt-4 mb-6">
         <ShieldCheck size={14} /> Tus datos se usan solo para la inscripción en la liga.
-      </p>
-      <p className="text-center text-sm text-slate-500 mt-4 mb-6">
-        <Link to="/escuela" className="text-navy-800 font-semibold hover:underline">
-          Ingreso de escuela/club
-        </Link>
       </p>
       </div>
     </div>
