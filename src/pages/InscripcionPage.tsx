@@ -48,6 +48,7 @@ const InscripcionPage: React.FC = () => {
   const hayPositivos = ANTECEDENTES.some((a) => ficha.antecedentes[a.key]);
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState('');
+  const [vistaPrevia, setVistaPrevia] = useState(false);
   const [listo, setListo] = useState<{ jugador: string; escuela: string; carnet: DatosCarnet } | null>(null);
   const [verCarnet, setVerCarnet] = useState(false);
   const [escaneando, setEscaneando] = useState(false);
@@ -302,7 +303,7 @@ const InscripcionPage: React.FC = () => {
             <p className="font-semibold">¡Inscripción enviada!</p>
             <p className="text-sm">
               {listo.jugador} quedó inscripto en {listo.escuela} y está <b>pendiente de aprobación</b>. Si tenés otro hijo,
-              podés cargarlo abajo (dejamos tus datos completos).
+              podés cargarlo abajo.
             </p>
             <button
               type="button"
@@ -316,6 +317,21 @@ const InscripcionPage: React.FC = () => {
       )}
 
       {verCarnet && listo && <CarnetModal datos={listo.carnet} onCerrar={() => setVerCarnet(false)} />}
+      {vistaPrevia && (
+        <CarnetModal
+          vistaPrevia
+          onCerrar={() => setVistaPrevia(false)}
+          datos={{
+            escuela: escuelas.find((x) => x.id === Number(form.escuelaId))?.nombre ?? '',
+            apellido: form.apellido.trim(),
+            nombre: form.nombre.trim(),
+            fechaNacimiento: form.fechaNacimiento,
+            dni: form.dni.replace(/\D/g, ''),
+            foto,
+            pendiente: true,
+          }}
+        />
+      )}
 
       <form onSubmit={enviar} className="space-y-3 sm:space-y-4">
         <Paso n={1} titulo="Escuela">
@@ -579,6 +595,15 @@ const InscripcionPage: React.FC = () => {
         </Paso>
 
         {error && <div className="anim-fade-in p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm font-medium">{error}</div>}
+
+        <button
+          type="button"
+          onClick={() => setVistaPrevia(true)}
+          disabled={!form.escuelaId || !form.nombre.trim() || !form.apellido.trim() || !form.dni || !form.fechaNacimiento}
+          className="w-full flex items-center justify-center gap-2 bg-white border-2 border-navy-900 text-navy-900 text-base font-bold py-3.5 rounded-xl disabled:opacity-40"
+        >
+          <CreditCard size={19} /> Ver carnet antes de enviar
+        </button>
 
         <button
           disabled={enviando}

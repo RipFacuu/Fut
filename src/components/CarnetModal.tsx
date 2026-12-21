@@ -2,7 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { Download, Loader2, Printer, RefreshCw, X } from 'lucide-react';
 import { DatosCarnet, descargarCarnetPdf, generarFrenteCarnet } from '../utils/carnet';
 
-const CarnetModal: React.FC<{ datos: DatosCarnet; onCerrar: () => void }> = ({ datos, onCerrar }) => {
+/** vistaPrevia: antes de enviar la inscripción (solo se ve, no se descarga) */
+const CarnetModal: React.FC<{ datos: DatosCarnet; onCerrar: () => void; vistaPrevia?: boolean }> = ({ datos, onCerrar, vistaPrevia }) => {
   const [frente, setFrente] = useState<string | null>(null);
   const [lado, setLado] = useState<'frente' | 'dorso'>('frente');
   const [error, setError] = useState(false);
@@ -46,7 +47,7 @@ const CarnetModal: React.FC<{ datos: DatosCarnet; onCerrar: () => void }> = ({ d
     <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-3" onClick={onCerrar}>
       <div className="w-full max-w-3xl" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between mb-2 text-white">
-          <p className="font-semibold">Carnet de {datos.nombre}</p>
+          <p className="font-semibold">{vistaPrevia ? 'Así va a quedar el carnet' : `Carnet de ${datos.nombre}`}</p>
           <button onClick={onCerrar} className="p-2 rounded-full hover:bg-white/10" aria-label="Cerrar">
             <X />
           </button>
@@ -71,6 +72,7 @@ const CarnetModal: React.FC<{ datos: DatosCarnet; onCerrar: () => void }> = ({ d
           >
             <RefreshCw size={16} /> Ver {lado === 'frente' ? 'dorso' : 'frente'}
           </button>
+          {!vistaPrevia && (<>
           <button
             onClick={imprimir}
             disabled={!frente || armandoPdf}
@@ -85,8 +87,18 @@ const CarnetModal: React.FC<{ datos: DatosCarnet; onCerrar: () => void }> = ({ d
           >
             <Download size={16} /> Imagen del {lado}
           </button>
+          </>)}
+          {vistaPrevia && (
+            <button onClick={onCerrar} className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-green-500 text-green-950 text-sm font-bold">
+              Está bien, volver
+            </button>
+          )}
         </div>
-        {datos.pendiente && (
+        {vistaPrevia ? (
+          <p className="text-center text-xs text-white/80 mt-2">
+            Es una vista previa. Si algo está mal, corregilo antes de enviar. El carnet es válido cuando la escuela aprueba la inscripción.
+          </p>
+        ) : datos.pendiente && (
           <p className="text-center text-xs text-white/80 mt-2">
             El carnet es válido cuando la escuela aprueba la inscripción.
           </p>
