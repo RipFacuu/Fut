@@ -416,27 +416,22 @@ const InscripcionPage: React.FC = () => {
                 ¿El nombre tiene un error? Corregir nombre
               </button>
             )}
-            <input
-              className={inputCls.replace('bg-white', '') + lockCls}
-              placeholder="DNI: se completa al escanear"
-              inputMode="numeric"
-              value={form.dni}
-              onChange={set('dni')}
-              readOnly
-              tabIndex={-1}
-            />
+            {/* DNI y fecha: no son campos de texto, así nadie los puede cambiar (en iPhone la fecha se abría igual) */}
             <div>
-              <label className="block text-xs font-semibold text-slate-500 mb-1 ml-1">Fecha de nacimiento (se toma del DNI)</label>
-              <input
-                type="date"
-                className={inputCls.replace('bg-white', '') + lockCls}
-                value={form.fechaNacimiento}
-                onChange={set('fechaNacimiento')}
-                readOnly
-                tabIndex={-1}
-                required
-                aria-label="Fecha de nacimiento"
-              />
+              <p className="block text-xs font-semibold text-slate-500 mb-1 ml-1">DNI</p>
+              <div className={inputCls.replace('bg-white', '') + lockCls + ' flex items-center justify-between select-none'} aria-label="DNI">
+                <span className={form.dni ? 'text-slate-700' : 'text-slate-400'}>{form.dni || 'Se completa al escanear'}</span>
+                {bloqueado && <Lock size={15} className="text-slate-400 shrink-0" />}
+              </div>
+            </div>
+            <div>
+              <p className="block text-xs font-semibold text-slate-500 mb-1 ml-1">Fecha de nacimiento (se toma del {lecturaCarnet && !codigoDni ? 'carnet' : 'DNI'})</p>
+              <div className={inputCls.replace('bg-white', '') + lockCls + ' flex items-center justify-between select-none'} aria-label="Fecha de nacimiento">
+                <span className={form.fechaNacimiento ? 'text-slate-700' : 'text-slate-400'}>
+                  {form.fechaNacimiento ? form.fechaNacimiento.split('-').reverse().join('/') : 'Se completa al escanear'}
+                </span>
+                {bloqueado && <Lock size={15} className="text-slate-400 shrink-0" />}
+              </div>
               {anio && <p className="text-xs text-slate-500 mt-1 ml-1">Categoría <b>{anio}</b></p>}
             </div>
           </div>
