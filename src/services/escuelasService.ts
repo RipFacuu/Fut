@@ -348,3 +348,12 @@ export async function jugadorYaInscripto(escuelaId: number, dni: string): Promis
     return false;
   }
 }
+
+/** Fotos (links temporales) de los aprobados de una escuela, para imprimir carnets desde el admin. */
+export async function adminFotosEscuela(escuelaId: number): Promise<Record<string, string>> {
+  const { data, error } = await supabase.functions.invoke('admin-documento', {
+    body: { token: getAdminToken(), accion: 'fotos_escuela', escuela_id: escuelaId },
+  });
+  if (error || !data?.ok) throw new Error('No se pudieron cargar las fotos.');
+  return data.fotos as Record<string, string>;
+}

@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { AlertTriangle, Check, FileImage, Loader2, Pencil, Save, Search, X } from 'lucide-react';
+import { AlertTriangle, Check, CreditCard, FileImage, Loader2, Pencil, Printer, Save, Search, X } from 'lucide-react';
+import { descargarCarnetPdf, descargarCarnetsPdf, generarFrenteCarnet } from '../../utils/carnet';
 import { useAuth } from '../../contexts/AuthContext';
-import { EscuelaAdmin, EscuelasError, JugadorAdmin, adminBuscarJugadores, adminCorregirJugador, adminImagenesJugador, adminRevisarJugador, listarEscuelas } from '../../services/escuelasService';
+import { EscuelaAdmin, EscuelasError, JugadorAdmin, adminBuscarJugadores, adminCorregirJugador, adminFotosEscuela, adminImagenesJugador, adminRevisarJugador, listarEscuelas } from '../../services/escuelasService';
 
 const inputCls = 'w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500';
 const fmt = (f: string) => f.split('-').reverse().join('/');
@@ -45,6 +46,8 @@ const JugadoresPage: React.FC = () => {
   const [pendientesRevision, setPendientesRevision] = useState(0);
   const [revisando, setRevisando] = useState<{ jugador: JugadorAdmin; documento: string | null; foto: string | null; nombre: string; apellido: string; dni: string; fecha: string } | null>(null);
   const [resolviendo, setResolviendo] = useState(false);
+  const [imprimiendo, setImprimiendo] = useState<string | null>(null);
+  const [imprimiendoUno, setImprimiendoUno] = useState<number | null>(null);
 
   const manejarError = (e: unknown) => {
     if (e instanceof EscuelasError && e.code === 'SESION_INVALIDA') {
@@ -122,6 +125,56 @@ const JugadoresPage: React.FC = () => {
       manejarError(e);
     } finally {
       setResolviendo(false);
+    }
+  };
+
+  const nombreArchivo = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z0-9]+/g, '-').toLowerCase();
+
+  // Todos los aprobados de la escuela elegida, 4 carnets por hoja A4 (igual que el panel de la escuela)
+  const imprimirEscuela = async () => {
+    const esc = escuelas.find((e) => e.id === escuelaId);
+    if (!esc) return;
+    setError('');
+    setAviso('');
+    setImprimiendo('Buscando aprobados…');
+    try {
+      const todos = await adminBuscarJugadores('', esc.id);
+      const aprobados = todos.filter((j) => j.estado === 'aprobado' && !j.revision_admin && j.dni).sort((a, b) => a.apellido.localeCompare(b.apellido));
+      if (!aprobados.length) {
+        setError(`${esc.nombre} no tiene jugadores aprobados para imprimir.`);
+        return;
+      }
+      const fotos = await adminFotosEscuela(esc.id);
+      const carnets: { frente: string; etiqueta: string }[] = [];
+      for (const [i, j] of aprobados.entries()) {
+        setImprimiendo(`Armando ${i + 1} de ${aprobados.length}…`);
+        carnets.push({
+          frente: await generarFrenteCarnet({ escuela: esc.nombre, apellido: j.apellido, nombre: j.nombre, fechaNacimiento: j.fecha_nacimiento, dni: j.dni, foto: fotos[String(j.id)] ?? null }),
+          etiqueta: `${j.apellido}, ${j.nombre}`,
+        });
+      }
+      setImprimiendo('Generando PDF…');
+      await descargarCarnetsPdf(carnets, `carnets-${nombreArchivo(esc.nombre)}`);
+      setAviso(`Listo: se descargó el PDF con ${carnets.length} carnet${carnets.length === 1 ? '' : 's'} de ${esc.nombre}.`);
+    } catch (e) {
+      manejarError(e);
+    } finally {
+      setImprimiendo(null);
+    }
+  };
+
+  // Un solo carnet (por si se pierde o hay que reimprimir)
+  const imprimirUno = async (j: JugadorAdmin) => {
+    setImprimiendoUno(j.id);
+    setError('');
+    try {
+      const { foto } = await adminImagenesJugador(j.id);
+      const frente = await generarFrenteCarnet({ escuela: j.escuela, apellido: j.apellido, nombre: j.nombre, fechaNacimiento: j.fecha_nacimiento, dni: j.dni, foto });
+      await descargarCarnetPdf(frente, `carnet-${nombreArchivo(`${j.apellido}-${j.nombre}`)}`);
+    } catch (e) {
+      manejarError(e);
+    } finally {
+      setImprimiendoUno(null);
     }
   };
 
@@ -259,6 +312,18 @@ const JugadoresPage: React.FC = () => {
         ))}
       </select>
 
+      {escuelaId && (
+        <button
+          type="button"
+          onClick={imprimirEscuela}
+          disabled={!!imprimiendo}
+          className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-green-600 hover:bg-green-500 text-white font-semibold px-4 py-3 text-sm disabled:opacity-60"
+        >
+          {imprimiendo ? <Loader2 size={17} className="animate-spin" /> : <Printer size={17} />}
+          {imprimiendo ?? `Imprimir carnets aprobados de ${escuelas.find((e) => e.id === escuelaId)?.nombre ?? ''} (PDF, 4 por hoja)`}
+        </button>
+      )}
+
       <form
         className="flex gap-2"
         onSubmit={(e) => {
@@ -330,6 +395,17 @@ const JugadoresPage: React.FC = () => {
                     className="inline-flex items-center gap-1 text-sm px-3 py-1.5 rounded-md bg-amber-500 text-white font-semibold disabled:opacity-50"
                   >
                     {abriendo === j.id ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />} Revisar
+                  </button>
+                )}
+                {j.estado === 'aprobado' && !j.revision_admin && j.dni && (
+                  <button
+                    type="button"
+                    disabled={imprimiendoUno === j.id}
+                    title="Descargar el carnet de este jugador para imprimir"
+                    onClick={() => imprimirUno(j)}
+                    className="inline-flex items-center gap-1 text-sm px-3 py-1.5 rounded-md border border-green-300 text-green-800 bg-white hover:bg-green-50 disabled:opacity-50"
+                  >
+                    {imprimiendoUno === j.id ? <Loader2 size={14} className="animate-spin" /> : <CreditCard size={14} />} Carnet
                   </button>
                 )}
                 <button

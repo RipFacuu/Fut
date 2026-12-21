@@ -12,11 +12,26 @@ const json = (body: unknown, status = 200) =>
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
   try {
-    const { token, jugador_id } = await req.json();
+    const { token, jugador_id, accion, escuela_id } = await req.json();
     if (typeof token !== 'string' || !/^[0-9a-f-]{36}$/.test(token)) return json({ error: 'SESION_INVALIDA' }, 401);
     const sb = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
     const { data: ses } = await sb.from('sesiones').select('expires_at').eq('token', token).eq('tipo', 'admin').maybeSingle();
     if (!ses || new Date(ses.expires_at) < new Date()) return json({ error: 'SESION_INVALIDA' }, 401);
+
+    // Fotos de los jugadores aprobados de una escuela (para imprimir los carnets)
+    if (accion === 'fotos_escuela') {
+      const { data: js } = await sb.from('jugadores').select('id, foto_path').eq('escuela_id', Number(escuela_id)).eq('estado', 'aprobado').not('foto_path', 'is', null);
+      const lista = js ?? [];
+      const fotos: Record<string, string> = {};
+      if (lista.length) {
+        const { data: firmadas } = await sb.storage.from('fotos-jugadores').createSignedUrls(lista.map((x) => x.foto_path as string), 60 * 30);
+        lista.forEach((x, i) => {
+          const u = firmadas?.[i]?.signedUrl;
+          if (u) fotos[String(x.id)] = u;
+        });
+      }
+      return json({ ok: true, fotos });
+    }
 
     const { data: j } = await sb.from('jugadores').select('doc_path, foto_path').eq('id', Number(jugador_id)).maybeSingle();
     if (!j) return json({ error: 'NO_ENCONTRADO' }, 404);
