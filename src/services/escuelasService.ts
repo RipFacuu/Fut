@@ -43,6 +43,7 @@ export interface Jugador {
   verificado: boolean;
   fecha_carnet: string | null;
   origen_datos: 'dni' | 'carnet';
+  revision_admin?: boolean;
 }
 
 export interface EscuelaSession {
@@ -66,6 +67,7 @@ const MENSAJES: Record<string, string> = {
   FOTO_INVALIDA: 'No se pudo guardar la foto. Probá de nuevo.',
   FICHA_INCOMPLETA: 'Faltan datos en la ficha médica. Revisala y volvé a enviar.',
   NO_ENCONTRADO: 'No se encontró el jugador.',
+  EN_REVISION_ADMIN: 'Este jugador está en revisión del administrador: él confirma la fecha y el DNI antes de que lo puedan aprobar.',
   DNI_REQUERIDO: 'Falta la foto del carnet del año pasado o del DNI del jugador: la fecha de nacimiento se toma de ahí.',
   JUGADOR_NO_ENCONTRADO: 'No se encontró el jugador.',
 };
@@ -191,7 +193,9 @@ export async function escuelaLogout(): Promise<void> {
 }
 
 export async function listarJugadores(): Promise<Jugador[]> {
-  return rpc<Jugador[]>('escuela_jugadores', { p_token: getEscuelaSession()?.token });
+  const filas = await rpc<Jugador[]>('escuela_jugadores', { p_token: getEscuelaSession()?.token });
+  // Los que esperan revisión del admin pueden no tener DNI ni fecha todavía
+  return filas.map((j) => ({ ...j, dni: j.dni ?? '', fecha_nacimiento: j.fecha_nacimiento ?? '' }));
 }
 
 export async function actualizarJugador(
@@ -297,10 +301,24 @@ export type JugadorAdmin = {
   fecha_carnet: string | null;
   tiene_documento: boolean;
   estado: string;
+  revision_admin: boolean;
 };
 
-export async function adminBuscarJugadores(q: string, escuelaId?: number | null): Promise<JugadorAdmin[]> {
-  return rpc<JugadorAdmin[]>('admin_buscar_jugadores', { p_q: q, p_escuela_id: escuelaId || null });
+export async function adminBuscarJugadores(q: string, escuelaId?: number | null, soloRevision = false): Promise<JugadorAdmin[]> {
+  const filas = await rpc<JugadorAdmin[]>('admin_buscar_jugadores', { p_q: q, p_escuela_id: escuelaId || null, p_solo_revision: soloRevision });
+  return filas.map((j) => ({ ...j, dni: j.dni ?? '', fecha_nacimiento: j.fecha_nacimiento ?? '' }));
+}
+
+/** El admin resuelve una inscripción en revisión: aprobar (con DNI y fecha) o rechazar. */
+export async function adminRevisarJugador(id: number, aprobar: boolean, datos?: { nombre: string; apellido: string; dni: string; fecha: string }): Promise<void> {
+  await rpc('admin_revisar_jugador', {
+    p_id: id,
+    p_aprobar: aprobar,
+    p_nombre: datos?.nombre ?? null,
+    p_apellido: datos?.apellido ?? null,
+    p_dni: datos?.dni ?? null,
+    p_fecha: datos?.fecha || null,
+  });
 }
 
 /** Links temporales (10 min) a la foto del documento y a la foto del jugador. Solo admin. */

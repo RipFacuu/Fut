@@ -4,7 +4,6 @@ import { CheckCircle2, Camera, ScanLine, Loader2, CreditCard, ShieldCheck, Heart
 import { ANTECEDENTES, DECLARACION, FichaMedica, fichaVacia } from '../utils/fichaMedica';
 import { leerDni, comprimirFoto, comprimirDocumento } from '../utils/dni';
 import CarnetModal from '../components/CarnetModal';
-import { DatosCarnet } from '../utils/carnet';
 import { EscuelaPublica, escuelasPublicas, inscribirJugador, leerCarnetIA, subirFotoJugador } from '../services/escuelasService';
 
 const inputCls =
@@ -49,8 +48,8 @@ const InscripcionPage: React.FC = () => {
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState('');
   const [vistaPrevia, setVistaPrevia] = useState(false);
-  const [listo, setListo] = useState<{ jugador: string; escuela: string; carnet: DatosCarnet } | null>(null);
-  const [verCarnet, setVerCarnet] = useState(false);
+  // Mensaje de "listo" que queda donde está el botón de enviar (no se sube la pantalla)
+  const [enviadoOk, setEnviadoOk] = useState<{ jugador: string; revision: boolean } | null>(null);
   const [escaneando, setEscaneando] = useState(false);
   const [dniMsg, setDniMsg] = useState<{ ok: boolean; texto: string } | null>(null);
   const [foto, setFoto] = useState<File | null>(null);
@@ -105,6 +104,7 @@ const InscripcionPage: React.FC = () => {
     const archivo = e.target.files?.[0];
     e.target.value = '';
     if (!archivo) return;
+    setEnviadoOk(null);
     // Si ya se escaneó el DNI, un segundo documento (carnet viejo) no lo pisa
     const yaHayDni = !!codigoDni;
     // DNI del chico que ya estaba cargado: si el documento nuevo es de otro chico, se empieza de cero
@@ -185,9 +185,9 @@ const InscripcionPage: React.FC = () => {
       if (yaHayDni && !otroChico) {
         setDniMsg({ ok: true, texto: 'El DNI ya está cargado. No hace falta otro documento.' });
       } else if (ia?.es_carnet) {
-        setDniMsg({ ok: false, texto: 'Guardamos la foto del carnet, pero no pudimos leer bien la fecha de nacimiento o el DNI. Probá con otra foto más clara (de frente y con buena luz) o sacale una foto al DNI del chico.' });
+        setDniMsg({ ok: false, texto: 'No pudimos leer bien la fecha de nacimiento o el DNI. Podés sacar otra foto más clara (de frente y con buena luz) o enviar igual: el administrador de la liga revisa el carnet y carga la fecha y el DNI. Completá a mano el nombre y el apellido.' });
       } else if (manuscrito) {
-        setDniMsg({ ok: false, texto: 'Guardamos la foto del carnet, pero no pudimos leer los datos. Probá con otra foto más clara o sacale una foto al DNI del chico.' });
+        setDniMsg({ ok: false, texto: 'No pudimos leer los datos del carnet. Podés sacar otra foto más clara o enviar igual: el administrador de la liga revisa el carnet y carga la fecha y el DNI. Completá a mano el nombre y el apellido.' });
       } else {
         setDniMsg({ ok: false, texto: SIN_CODIGO });
       }
@@ -202,6 +202,7 @@ const InscripcionPage: React.FC = () => {
     const archivo = e.target.files?.[0];
     e.target.value = '';
     if (!archivo) return;
+    setEnviadoOk(null);
     setFoto(archivo);
     setFotoPreview((prev) => {
       if (prev) URL.revokeObjectURL(prev);
@@ -228,9 +229,9 @@ const InscripcionPage: React.FC = () => {
       ? 'Elegí la escuela del jugador.'
       : !form.nombre.trim() || !form.apellido.trim()
         ? 'Completá el nombre y apellido del jugador.'
-        : !codigoDni && !lecturaCarnet
+        : !codigoDni && !lecturaCarnet && !documento
           ? 'Falta la foto del carnet del año pasado o del DNI del jugador: la fecha de nacimiento se toma de ahí.'
-          : !form.fechaNacimiento
+          : !form.fechaNacimiento && (codigoDni || lecturaCarnet)
             ? 'Completá la fecha de nacimiento.'
             : !foto
               ? 'Falta la foto del jugador.'
@@ -258,20 +259,7 @@ const InscripcionPage: React.FC = () => {
       const fotoPath = await subirFotoJugador(await comprimirFoto(foto));
       const docPath = documento ? await subirFotoJugador(await comprimirDocumento(documento)) : null;
       await inscribirJugador({ ...form, escuelaId: Number(form.escuelaId), fotoPath, ficha, docPath, codigoDni, lecturaCarnet });
-      const escuela = escuelas.find((x) => x.id === Number(form.escuelaId))?.nombre ?? '';
-      setListo({
-        jugador: `${form.nombre} ${form.apellido}`,
-        escuela,
-        carnet: {
-          escuela,
-          apellido: form.apellido.trim(),
-          nombre: form.nombre.trim(),
-          fechaNacimiento: form.fechaNacimiento,
-          dni: form.dni.replace(/\D/g, ''),
-          foto,
-          pendiente: true,
-        },
-      });
+      setEnviadoOk({ jugador: `${form.nombre.trim()} ${form.apellido.trim()}`, revision: !codigoDni && !lecturaCarnet });
       setNombreBloqueado(false);
       setForm({ ...vacio, escuelaId: form.escuelaId });
       setFicha(fichaVacia());
@@ -279,7 +267,6 @@ const InscripcionPage: React.FC = () => {
       setFoto(null);
       setFotoPreview(null);
       setDniMsg(null);
-      window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Ocurrió un error.');
     } finally {
@@ -301,27 +288,7 @@ const InscripcionPage: React.FC = () => {
       </div>
       <div className="px-3 sm:px-0 -mt-10 relative">
 
-      {listo && (
-        <div className="anim-pop mb-4 p-4 rounded-2xl bg-green-50 border border-green-200 text-green-800 flex gap-3 shadow-sm">
-          <CheckCircle2 className="shrink-0 mt-0.5" />
-          <div>
-            <p className="font-semibold">¡Inscripción enviada!</p>
-            <p className="text-sm">
-              {listo.jugador} quedó inscripto en {listo.escuela} y está <b>pendiente de aprobación</b>. Si tenés otro hijo,
-              podés cargarlo abajo.
-            </p>
-            <button
-              type="button"
-              onClick={() => setVerCarnet(true)}
-              className="mt-3 inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-green-600 text-white text-sm font-semibold"
-            >
-              <CreditCard size={18} /> Ver carnet
-            </button>
-          </div>
-        </div>
-      )}
 
-      {verCarnet && listo && <CarnetModal datos={listo.carnet} onCerrar={() => setVerCarnet(false)} />}
       {vistaPrevia && (
         <CarnetModal
           vistaPrevia
@@ -339,7 +306,7 @@ const InscripcionPage: React.FC = () => {
       )}
 
       <form onSubmit={enviar} className="space-y-3 sm:space-y-4">
-        <Paso n={1} titulo="Escuela">
+        <Paso n={1} titulo="Escuela *">
           <select
             ref={escuelaRef}
             className={`${inputCls} ${error && !form.escuelaId ? 'border-red-400 ring-2 ring-red-200' : ''}`}
@@ -361,19 +328,20 @@ const InscripcionPage: React.FC = () => {
           <label
             className={
               'flex items-center justify-center gap-2 w-full rounded-xl py-4 cursor-pointer font-semibold transition-colors ' +
-              (escaneando ? 'bg-slate-100 text-slate-400' : 'bg-navy-900 text-white hover:bg-navy-800')
+              (escaneando || !form.escuelaId ? 'bg-slate-100 text-slate-400 pointer-events-none' : 'bg-navy-900 text-white hover:bg-navy-800')
             }
           >
             {escaneando ? <Loader2 className="animate-spin" size={20} /> : <ScanLine size={20} />}
             {escaneando ? (etapaLectura === 'ia' ? 'Leyendo el carnet…' : etapaLectura === 'texto' ? 'Leyendo los datos de la imagen…' : 'Leyendo DNI…') : 'Sacale una foto al DNI o al carnet'}
             {/* capture abre la cámara directo (en Android, sin esto solo aparece la galería) */}
-            <input type="file" accept="image/*" capture="environment" className="hidden" onChange={escanear} disabled={escaneando} />
+            <input type="file" accept="image/*" capture="environment" className="hidden" onChange={escanear} disabled={escaneando || !form.escuelaId} />
           </label>
+          {!form.escuelaId && <p className="text-xs font-semibold text-amber-700 text-center -mt-1">Primero elegí la escuela del jugador (paso 1).</p>}
           <p className="text-xs text-slate-500 text-center -mt-1">
             Sirve el carnet de la liga del año pasado o el DNI (de tarjeta o digital de Mi Argentina). De ahí se toman el DNI y la fecha de nacimiento.{' '}
             <label className="text-navy-800 font-semibold underline cursor-pointer whitespace-nowrap">
               Usar una foto de la galería
-              <input type="file" accept="image/*" className="hidden" onChange={escanear} disabled={escaneando} />
+              <input type="file" accept="image/*" className="hidden" onChange={escanear} disabled={escaneando || !form.escuelaId} />
             </label>
           </p>
           {dniMsg && (
@@ -605,12 +573,24 @@ const InscripcionPage: React.FC = () => {
           <CreditCard size={19} /> Ver carnet antes de enviar
         </button>
 
-        <button
-          disabled={enviando}
-          className="w-full bg-green-500 hover:bg-green-400 text-green-950 text-base font-bold py-4 rounded-xl disabled:opacity-50 shadow-sm transition-colors"
-        >
-          {enviando ? 'Enviando…' : 'Enviar inscripción'}
-        </button>
+        {enviadoOk ? (
+          <div className="anim-pop rounded-xl bg-green-600 text-white p-4 text-center shadow-sm">
+            <p className="flex items-center justify-center gap-2 text-lg font-bold">
+              <CheckCircle2 size={22} /> ¡Listo! Inscripción enviada
+            </p>
+            <p className="text-sm text-green-50 mt-1">
+              {enviadoOk.jugador} quedó <b>pendiente de aprobación</b>
+              {enviadoOk.revision ? ': el administrador revisa el carnet y carga la fecha y el DNI.' : '.'} Para inscribir a otro chico, escaneá su carnet arriba.
+            </p>
+          </div>
+        ) : (
+          <button
+            disabled={enviando}
+            className="w-full bg-green-500 hover:bg-green-400 text-green-950 text-base font-bold py-4 rounded-xl disabled:opacity-50 shadow-sm transition-colors"
+          >
+            {enviando ? 'Enviando…' : 'Enviar inscripción'}
+          </button>
+        )}
       </form>
 
       <p className="flex items-center justify-center gap-1.5 text-xs text-slate-400 mt-4">

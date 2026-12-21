@@ -28,7 +28,7 @@ const inputCls =
   'w-full bg-white border border-slate-300 rounded-xl px-3.5 py-3 text-[15px] text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-navy-500 focus:ring-2 focus:ring-navy-100';
 
 // A revisar: cargado sin DNI, o la fecha del carnet viejo no coincide con la del DNI
-const aRevisar = (j: Jugador) => !j.verificado || (!!j.fecha_carnet && j.fecha_carnet !== j.fecha_nacimiento);
+const aRevisar = (j: Jugador) => !!j.revision_admin || !j.verificado || (!!j.fecha_carnet && j.fecha_carnet !== j.fecha_nacimiento);
 
 const ESTADOS: { key: EstadoJugador | 'todos' | 'mundialito' | 'sin_verificar'; label: string }[] = [
   { key: 'pendiente', label: 'Pendientes' },
@@ -469,9 +469,13 @@ const PanelEscuela: React.FC<{ session: EscuelaSession; onSalir: () => void }> =
                     {j.apellido}, {j.nombre}
                   </p>
                   <p className="text-sm text-gray-500">
-                    DNI {j.dni} · {formatoFecha(j.fecha_nacimiento)} · Categoría {j.fecha_nacimiento.slice(0, 4)}
+                    {j.dni ? <>DNI {j.dni} · {formatoFecha(j.fecha_nacimiento)} · Categoría {j.fecha_nacimiento.slice(0, 4)}</> : 'DNI y fecha: los carga el administrador mirando el carnet'}
                   </p>
-                  {j.verificado ? (
+                  {j.revision_admin ? (
+                    <p className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-800 bg-amber-100 border border-amber-300 rounded-full px-2 py-0.5 my-0.5">
+                      <AlertTriangle size={12} /> En revisión del administrador
+                    </p>
+                  ) : j.verificado ? (
                     <p className="inline-flex items-center gap-1 text-[11px] font-bold text-green-700 bg-green-50 border border-green-200 rounded-full px-2 py-0.5 my-0.5">
                       <ShieldCheck size={12} /> {j.origen_datos === 'carnet' ? 'Datos del carnet anterior' : 'Verificado con DNI'}
                     </p>
@@ -596,7 +600,7 @@ const PanelEscuela: React.FC<{ session: EscuelaSession; onSalir: () => void }> =
                   onChange={() => cambiar(j, { mundialito: !j.mundialito })}
                 />
                 <div className="ml-auto flex gap-2">
-                  {j.estado !== 'aprobado' && (
+                  {j.estado !== 'aprobado' && !j.revision_admin && (
                     <button
                       disabled={ocupado === j.id}
                       onClick={() => cambiar(j, { estado: 'aprobado' })}
@@ -614,7 +618,10 @@ const PanelEscuela: React.FC<{ session: EscuelaSession; onSalir: () => void }> =
                       <Trash2 size={15} /> Eliminar
                     </button>
                   )}
-                  {j.estado !== 'rechazado' && (
+                  {j.revision_admin && (
+                    <span className="text-xs text-amber-800 self-center">Lo aprueba o rechaza el administrador</span>
+                  )}
+                  {j.estado !== 'rechazado' && !j.revision_admin && (
                     <button
                       disabled={ocupado === j.id}
                       onClick={() => cambiar(j, { estado: 'rechazado' })}

@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { AlertTriangle, FileImage, Loader2, Pencil, Save, Search, X } from 'lucide-react';
+import { AlertTriangle, Check, FileImage, Loader2, Pencil, Save, Search, X } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
-import { EscuelaAdmin, EscuelasError, JugadorAdmin, adminBuscarJugadores, adminCorregirJugador, adminImagenesJugador, listarEscuelas } from '../../services/escuelasService';
+import { EscuelaAdmin, EscuelasError, JugadorAdmin, adminBuscarJugadores, adminCorregirJugador, adminImagenesJugador, adminRevisarJugador, listarEscuelas } from '../../services/escuelasService';
 
 const inputCls = 'w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500';
 const fmt = (f: string) => f.split('-').reverse().join('/');
@@ -22,6 +22,10 @@ const JugadoresPage: React.FC = () => {
   const [escuelaId, setEscuelaId] = useState<number | null>(null);
   const [viendo, setViendo] = useState<{ jugador: JugadorAdmin; documento: string | null; foto: string | null } | null>(null);
   const [abriendo, setAbriendo] = useState<number | null>(null);
+  const [soloRevision, setSoloRevision] = useState(false);
+  const [pendientesRevision, setPendientesRevision] = useState(0);
+  const [revisando, setRevisando] = useState<{ jugador: JugadorAdmin; documento: string | null; foto: string | null; nombre: string; apellido: string; dni: string; fecha: string } | null>(null);
+  const [resolviendo, setResolviendo] = useState(false);
 
   const manejarError = (e: unknown) => {
     if (e instanceof EscuelasError && e.code === 'SESION_INVALIDA') {
@@ -32,11 +36,17 @@ const JugadoresPage: React.FC = () => {
     setError(e instanceof Error ? e.message : 'Ocurrió un error.');
   };
 
-  const buscar = async (texto = q, esc = escuelaId) => {
+  const contarRevision = () =>
+    adminBuscarJugadores('', null, true)
+      .then((l) => setPendientesRevision(l.length))
+      .catch(() => {});
+
+  const buscar = async (texto = q, esc = escuelaId, rev = soloRevision) => {
     setCargando(true);
     setError('');
+    contarRevision();
     try {
-      setLista(await adminBuscarJugadores(texto, esc));
+      setLista(await adminBuscarJugadores(texto, esc, rev));
     } catch (e) {
       manejarError(e);
     } finally {
@@ -62,6 +72,37 @@ const JugadoresPage: React.FC = () => {
       manejarError(e);
     } finally {
       setAbriendo(null);
+    }
+  };
+
+  const abrirRevision = async (j: JugadorAdmin) => {
+    setAbriendo(j.id);
+    setError('');
+    try {
+      const im = await adminImagenesJugador(j.id);
+      setRevisando({ jugador: j, ...im, nombre: j.nombre, apellido: j.apellido, dni: j.dni, fecha: j.fecha_nacimiento });
+    } catch (e) {
+      manejarError(e);
+    } finally {
+      setAbriendo(null);
+    }
+  };
+
+  const resolver = async (aprobar: boolean) => {
+    if (!revisando) return;
+    const j = revisando.jugador;
+    if (!aprobar && !window.confirm(`¿Rechazar la inscripción de ${j.nombre} ${j.apellido}?`)) return;
+    setResolviendo(true);
+    setError('');
+    try {
+      await adminRevisarJugador(j.id, aprobar, revisando);
+      setAviso(aprobar ? `Listo: ${revisando.nombre} ${revisando.apellido} quedó aprobado por el admin. Ahora la escuela lo puede aprobar.` : `Se rechazó la inscripción de ${j.nombre} ${j.apellido}.`);
+      setRevisando(null);
+      await buscar();
+    } catch (e) {
+      manejarError(e);
+    } finally {
+      setResolviendo(false);
     }
   };
 
@@ -126,13 +167,71 @@ const JugadoresPage: React.FC = () => {
         </div>
       )}
 
+      {revisando && (
+        <div className="fixed inset-0 z-[60] bg-black/75 flex items-center justify-center p-3" onClick={() => !resolviendo && setRevisando(null)}>
+          <div className="w-full max-w-4xl bg-white rounded-2xl p-4 space-y-3 max-h-[94vh] overflow-auto" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <p className="font-bold text-gray-900">Revisar inscripción · {revisando.jugador.escuela}</p>
+                <p className="text-sm text-gray-500">Mirá el carnet, completá o corregí el DNI y la fecha, y aprobá o rechazá.</p>
+              </div>
+              <button onClick={() => setRevisando(null)} className="p-1.5 rounded-full hover:bg-gray-100" aria-label="Cerrar"><X /></button>
+            </div>
+            <div className="grid gap-4 md:grid-cols-[1fr_280px]">
+              <div>
+                {revisando.documento ? (
+                  <a href={revisando.documento} target="_blank" rel="noreferrer">
+                    <img src={revisando.documento} alt="Documento" className="w-full max-h-[65vh] object-contain rounded-lg border border-gray-200 bg-gray-50" />
+                  </a>
+                ) : (
+                  <p className="text-sm text-gray-500 bg-gray-50 rounded-lg p-4">No hay foto del documento.</p>
+                )}
+              </div>
+              <div className="space-y-2">
+                {revisando.foto && <img src={revisando.foto} alt="Foto del jugador" className="w-24 h-24 object-cover rounded-lg border border-gray-200" />}
+                <label className="block text-xs text-gray-500">Nombre<input className={inputCls} value={revisando.nombre} onChange={(e) => setRevisando({ ...revisando, nombre: e.target.value })} /></label>
+                <label className="block text-xs text-gray-500">Apellido<input className={inputCls} value={revisando.apellido} onChange={(e) => setRevisando({ ...revisando, apellido: e.target.value })} /></label>
+                <label className="block text-xs text-gray-500">DNI<input className={inputCls} inputMode="numeric" value={revisando.dni} onChange={(e) => setRevisando({ ...revisando, dni: e.target.value })} /></label>
+                <label className="block text-xs text-gray-500">Fecha de nacimiento<input type="date" className={inputCls} value={revisando.fecha} onChange={(e) => setRevisando({ ...revisando, fecha: e.target.value })} /></label>
+                <div className="flex gap-2 pt-1">
+                  <button type="button" disabled={resolviendo} onClick={() => resolver(false)} className="flex-1 inline-flex items-center justify-center gap-1 text-sm px-3 py-2 rounded-md border border-red-300 text-red-700 disabled:opacity-50">
+                    <X size={15} /> Rechazar
+                  </button>
+                  <button type="button" disabled={resolviendo || !revisando.dni || !revisando.fecha} onClick={() => resolver(true)} className="flex-1 inline-flex items-center justify-center gap-1 text-sm px-3 py-2 rounded-md bg-green-600 text-white disabled:opacity-50">
+                    {resolviendo ? <Loader2 size={15} className="animate-spin" /> : <Check size={15} />} Aprobar
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <button
+        type="button"
+        onClick={() => {
+          const v = !soloRevision;
+          setSoloRevision(v);
+          buscar(q, escuelaId, v);
+        }}
+        className={
+          'w-full flex items-center justify-between gap-2 rounded-xl border px-4 py-3 text-sm font-semibold ' +
+          (soloRevision ? 'bg-amber-100 border-amber-300 text-amber-900' : pendientesRevision ? 'bg-amber-50 border-amber-200 text-amber-900' : 'bg-white border-gray-200 text-gray-600')
+        }
+      >
+        <span className="inline-flex items-center gap-2">
+          <AlertTriangle size={16} /> Pendientes de revisión del admin (carnets que no se leyeron bien)
+        </span>
+        <span className="rounded-full bg-white/70 px-2.5 py-0.5">{soloRevision ? 'Ver todos' : pendientesRevision}</span>
+      </button>
+
       <select
         className={inputCls}
         value={escuelaId ?? ''}
         onChange={(e) => {
           const id = e.target.value ? Number(e.target.value) : null;
           setEscuelaId(id);
-          buscar(q, id);
+          buscar(q, id, soloRevision);
         }}
       >
         <option value="">Todas las escuelas</option>
@@ -187,8 +286,13 @@ const JugadoresPage: React.FC = () => {
                 <div className="min-w-0">
                   <p className="font-semibold text-gray-900">{j.apellido}, {j.nombre}</p>
                   <p className="text-sm text-gray-500">
-                    {j.escuela} · DNI {j.dni} · {fmt(j.fecha_nacimiento)} · {j.origen_datos === 'carnet' ? 'del carnet' : 'del DNI'} · <span className="capitalize">{j.estado}</span>
+                    {j.escuela} · {j.dni ? `DNI ${j.dni} · ${fmt(j.fecha_nacimiento)}` : 'sin DNI ni fecha'} · {j.origen_datos === 'carnet' ? 'del carnet' : 'del DNI'} · <span className="capitalize">{j.estado}</span>
                   </p>
+                  {j.revision_admin && (
+                    <p className="mt-1 mr-1 inline-flex items-center gap-1 text-xs font-semibold text-amber-900 bg-amber-100 border border-amber-300 rounded-md px-2 py-0.5">
+                      <AlertTriangle size={12} /> Pendiente de revisión del admin
+                    </p>
+                  )}
                   {j.fecha_carnet && j.fecha_carnet !== j.fecha_nacimiento && (
                     <p className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-amber-800 bg-amber-50 border border-amber-200 rounded-md px-2 py-0.5">
                       <AlertTriangle size={12} /> El carnet anterior dice {fmt(j.fecha_carnet)}
@@ -196,6 +300,16 @@ const JugadoresPage: React.FC = () => {
                   )}
                 </div>
                 <div className="flex-shrink-0 flex flex-col sm:flex-row gap-1.5">
+                {j.revision_admin && (
+                  <button
+                    type="button"
+                    disabled={abriendo === j.id}
+                    onClick={() => abrirRevision(j)}
+                    className="inline-flex items-center gap-1 text-sm px-3 py-1.5 rounded-md bg-amber-500 text-white font-semibold disabled:opacity-50"
+                  >
+                    {abriendo === j.id ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />} Revisar
+                  </button>
+                )}
                 <button
                   type="button"
                   disabled={!j.tiene_documento || abriendo === j.id}
