@@ -2,8 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { Download, Loader2, Printer, RefreshCw, X } from 'lucide-react';
 import { DatosCarnet, descargarCarnetPdf, generarFrenteCarnet } from '../utils/carnet';
 
-/** vistaPrevia: antes de enviar la inscripción (solo se ve, no se descarga) */
-const CarnetModal: React.FC<{ datos: DatosCarnet; onCerrar: () => void; vistaPrevia?: boolean }> = ({ datos, onCerrar, vistaPrevia }) => {
+/** vistaPrevia: antes de enviar la inscripción. soloVer: panel de escuela (imprimir es solo del admin). En ambos casos no se descarga. */
+const CarnetModal: React.FC<{ datos: DatosCarnet; onCerrar: () => void; vistaPrevia?: boolean; soloVer?: boolean }> = ({ datos, onCerrar, vistaPrevia, soloVer }) => {
   const [frente, setFrente] = useState<string | null>(null);
   const [lado, setLado] = useState<'frente' | 'dorso'>('frente');
   const [error, setError] = useState(false);
@@ -72,7 +72,7 @@ const CarnetModal: React.FC<{ datos: DatosCarnet; onCerrar: () => void; vistaPre
           >
             <RefreshCw size={16} /> Ver {lado === 'frente' ? 'dorso' : 'frente'}
           </button>
-          {!vistaPrevia && (<>
+          {!vistaPrevia && !soloVer && (<>
           <button
             onClick={imprimir}
             disabled={!frente || armandoPdf}

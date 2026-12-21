@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Check, X, LogOut, Search, Phone, School, User, Trash2, CreditCard, Printer, Loader2, HeartPulse, AlertTriangle, FileImage, ChevronDown, ChevronLeft, ChevronRight, Globe, ShieldCheck, Pencil, Save } from 'lucide-react';
+import { Check, X, LogOut, Search, Phone, School, User, Trash2, CreditCard, HeartPulse, AlertTriangle, FileImage, ChevronDown, ChevronLeft, ChevronRight, Globe, ShieldCheck, Pencil, Save } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { descargarListaMundialito } from '../utils/listaMundialito';
 import { antecedentesPositivos, descargarFichaPdf, tieneAlertaMedica } from '../utils/fichaMedica';
@@ -22,7 +22,7 @@ import {
 } from '../services/escuelasService';
 import { cn } from '../utils/cn';
 import CarnetModal from '../components/CarnetModal';
-import { DatosCarnet, descargarCarnetsPdf, generarFrenteCarnet } from '../utils/carnet';
+import { DatosCarnet } from '../utils/carnet';
 
 const inputCls =
   'w-full bg-white border border-slate-300 rounded-xl px-3.5 py-3 text-[15px] text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-navy-500 focus:ring-2 focus:ring-navy-100';
@@ -168,36 +168,6 @@ const PanelEscuela: React.FC<{ session: EscuelaSession; onSalir: () => void }> =
   const [fotos, setFotos] = useState<Record<string, string>>({});
   const [fotoGrande, setFotoGrande] = useState<string | null>(null);
   const [carnet, setCarnet] = useState<DatosCarnet | null>(null);
-  const [imprimiendo, setImprimiendo] = useState<string | null>(null);
-
-  const imprimirAprobados = async () => {
-    const aprobados = jugadores.filter((j) => j.estado === 'aprobado');
-    if (aprobados.length === 0) return;
-    setError('');
-    try {
-      const carnets: { frente: string; etiqueta: string }[] = [];
-      for (const [i, j] of aprobados.entries()) {
-        setImprimiendo(`Armando ${i + 1} de ${aprobados.length}…`);
-        carnets.push({
-          frente: await generarFrenteCarnet({
-            escuela: session.nombre,
-            apellido: j.apellido,
-            nombre: j.nombre,
-            fechaNacimiento: j.fecha_nacimiento,
-            dni: j.dni,
-            foto: fotos[String(j.id)] ?? null,
-          }),
-          etiqueta: `${j.apellido}, ${j.nombre}`,
-        });
-      }
-      setImprimiendo('Generando PDF…');
-      await descargarCarnetsPdf(carnets, `carnets-${session.nombre.replace(/\s+/g, '-').toLowerCase()}`);
-    } catch {
-      setError('No se pudo armar el PDF. Probá de nuevo.');
-    } finally {
-      setImprimiendo(null);
-    }
-  };
 
   const manejarError = (e: unknown) => {
     if (e instanceof EscuelasError && (e.code === 'SESION_INVALIDA' || e.code === 'ESCUELA_INACTIVA')) {
@@ -373,14 +343,6 @@ const PanelEscuela: React.FC<{ session: EscuelaSession; onSalir: () => void }> =
         </div>
         <div className="w-full sm:w-auto sm:ml-auto flex flex-wrap gap-2">
           <button
-            onClick={imprimirAprobados}
-            disabled={!!imprimiendo || !jugadores.some((j) => j.estado === 'aprobado')}
-            className="flex items-center gap-1.5 px-3.5 py-2 text-sm font-bold rounded-lg bg-green-500 hover:bg-green-400 text-green-950 disabled:opacity-50"
-          >
-            {imprimiendo ? <Loader2 size={16} className="animate-spin" /> : <Printer size={16} />}
-            {imprimiendo ?? 'Imprimir carnets aprobados'}
-          </button>
-          <button
             onClick={() => descargarListaMundialito(session.nombre, jugadores.filter((j) => j.mundialito))}
             disabled={!jugadores.some((j) => j.mundialito)}
             title={jugadores.some((j) => j.mundialito) ? '' : 'Marcá primero a los jugadores con "Mundialito"'}
@@ -432,7 +394,7 @@ const PanelEscuela: React.FC<{ session: EscuelaSession; onSalir: () => void }> =
 
       {error && <div className="mb-4 p-3 rounded-lg bg-red-50 text-red-700 text-sm">{error}</div>}
 
-      {carnet && <CarnetModal datos={carnet} onCerrar={() => setCarnet(null)} />}
+      {carnet && <CarnetModal soloVer datos={carnet} onCerrar={() => setCarnet(null)} />}
 
       {fotoGrande && (
         <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4" onClick={() => setFotoGrande(null)}>
@@ -442,6 +404,50 @@ const PanelEscuela: React.FC<{ session: EscuelaSession; onSalir: () => void }> =
 
       {cargando ? (
         <p className="text-gray-500 text-sm">Cargando…</p>
+      ) : filtro === 'mundialito' ? (
+        <div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
+          <div className="px-4 pt-4 pb-3 text-center">
+            <p className="font-display text-xl font-extrabold uppercase tracking-wide text-navy-900">
+              Mundialito {new Date().getMonth() === 11 ? new Date().getFullYear() + 1 : new Date().getFullYear()} · Lista de buena fe
+            </p>
+            <div className="flex justify-between text-sm text-slate-600 mt-2">
+              <span>Escuela / club: <b>{session.nombre}</b></span>
+              <span>Jugadores: <b>{visibles.length}</b></span>
+            </div>
+          </div>
+          {visibles.length === 0 ? (
+            <p className="text-gray-500 text-sm p-6 text-center">
+              Todavía no hay jugadores en la lista del Mundialito. Se agregan con el botón “Mundialito” de cada jugador, en la vista “Todos”.
+            </p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="bg-navy-900 text-white text-xs uppercase tracking-wide">
+                    <th className="px-3 py-2 text-left w-10">N°</th>
+                    <th className="px-3 py-2 text-left">Apellido y nombre</th>
+                    <th className="px-3 py-2 text-left whitespace-nowrap">D.N.I.</th>
+                    <th className="px-3 py-2 text-left whitespace-nowrap">Fecha nac.</th>
+                    <th className="px-3 py-2 text-left">Cat.</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {[...visibles]
+                    .sort((a, b) => a.fecha_nacimiento.localeCompare(b.fecha_nacimiento) || a.apellido.localeCompare(b.apellido))
+                    .map((j, i) => (
+                      <tr key={j.id} className={i % 2 ? 'bg-slate-50' : 'bg-white'}>
+                        <td className="px-3 py-2 text-slate-500">{i + 1}</td>
+                        <td className="px-3 py-2 font-medium text-slate-900">{j.apellido.toUpperCase()}, {j.nombre}</td>
+                        <td className="px-3 py-2 whitespace-nowrap">{j.dni ? j.dni.replace(/\B(?=(\d{3})+(?!\d))/g, '.') : '—'}</td>
+                        <td className="px-3 py-2 whitespace-nowrap">{j.fecha_nacimiento ? formatoFecha(j.fecha_nacimiento) : '—'}</td>
+                        <td className="px-3 py-2">{j.fecha_nacimiento.slice(0, 4) || '—'}</td>
+                      </tr>
+                    ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
       ) : visibles.length === 0 ? (
         <p className="text-gray-500 text-sm bg-white rounded-xl p-6 text-center">
           {jugadores.length === 0
