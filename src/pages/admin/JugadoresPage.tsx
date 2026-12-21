@@ -96,7 +96,7 @@ const JugadoresPage: React.FC = () => {
     setError('');
     try {
       await adminRevisarJugador(j.id, aprobar, revisando);
-      setAviso(aprobar ? `Listo: ${revisando.nombre} ${revisando.apellido} quedó aprobado por el admin. Ahora la escuela lo puede aprobar.` : `Se rechazó la inscripción de ${j.nombre} ${j.apellido}.`);
+      setAviso(aprobar ? `Listo: ${revisando.nombre} ${revisando.apellido} quedó aprobado.` : `Se rechazó la inscripción de ${j.nombre} ${j.apellido}.`);
       setRevisando(null);
       await buscar();
     } catch (e) {
