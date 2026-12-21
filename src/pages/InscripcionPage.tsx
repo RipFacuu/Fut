@@ -3,7 +3,7 @@ import { CheckCircle2, Camera, ScanLine, Loader2, CreditCard, ShieldCheck, Heart
 import { ANTECEDENTES, DECLARACION, FichaMedica, fichaVacia } from '../utils/fichaMedica';
 import { leerDni, comprimirFoto, comprimirDocumento } from '../utils/dni';
 import CarnetModal from '../components/CarnetModal';
-import { EscuelaPublica, escuelasPublicas, inscribirJugador, leerCarnetIA, subirFotoJugador } from '../services/escuelasService';
+import { EscuelaPublica, escuelasPublicas, inscribirJugador, jugadorYaInscripto, leerCarnetIA, subirFotoJugador } from '../services/escuelasService';
 
 const inputCls =
   'w-full bg-white border border-slate-300 rounded-xl px-3.5 py-3 text-[15px] text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-navy-500 focus:ring-2 focus:ring-navy-100';
@@ -220,12 +220,29 @@ const InscripcionPage: React.FC = () => {
 
   const anio = form.fechaNacimiento ? form.fechaNacimiento.slice(0, 4) : '';
 
+  // Aviso apenas se lee el carnet o el DNI: si ya está inscripto en esa escuela, no se carga dos veces
+  const [yaInscripto, setYaInscripto] = useState(false);
+  useEffect(() => {
+    const dni = form.dni.replace(/\D/g, '');
+    if (!form.escuelaId || dni.length < 7) {
+      setYaInscripto(false);
+      return;
+    }
+    let vivo = true;
+    jugadorYaInscripto(Number(form.escuelaId), dni).then((si) => vivo && setYaInscripto(si));
+    return () => {
+      vivo = false;
+    };
+  }, [form.dni, form.escuelaId]);
+
   const enviar = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
     // Validamos todo antes de subir nada (algunos celulares no respetan "required")
     const faltante = !form.escuelaId || !escuelas.some((x) => x.id === Number(form.escuelaId))
       ? 'Elegí la escuela del jugador.'
+      : yaInscripto
+        ? 'Este jugador ya está inscripto en esta escuela. No hace falta cargarlo de nuevo.'
       : !form.nombre.trim() || !form.apellido.trim()
         ? 'Completá el nombre y apellido del jugador.'
         : !codigoDni && !lecturaCarnet && !documento
@@ -343,7 +360,12 @@ const InscripcionPage: React.FC = () => {
               <input type="file" accept="image/*" className="hidden" onChange={escanear} disabled={escaneando || !form.escuelaId} />
             </label>
           </p>
-          {dniMsg && (
+          {yaInscripto ? (
+            <div className="p-3 rounded-lg text-sm bg-red-50 border border-red-200 text-red-700 font-medium">
+              Este jugador (DNI {form.dni}) <b>ya está inscripto</b> en {escuelas.find((x) => x.id === Number(form.escuelaId))?.nombre ?? 'esta escuela'}. No hace falta cargarlo de nuevo.
+              Si querés inscribir a otro chico, tocá "Borrar los datos y cargar otro jugador".
+            </div>
+          ) : dniMsg && (
             <div className={'p-3 rounded-lg text-sm ' + (dniMsg.ok ? 'bg-green-50 text-green-700' : 'bg-yellow-50 text-yellow-800')}>
               {dniMsg.texto}
             </div>
@@ -566,7 +588,7 @@ const InscripcionPage: React.FC = () => {
         <button
           type="button"
           onClick={() => setVistaPrevia(true)}
-          disabled={!form.escuelaId || !form.nombre.trim() || !form.apellido.trim() || !form.dni || !form.fechaNacimiento}
+          disabled={yaInscripto || !form.escuelaId || !form.nombre.trim() || !form.apellido.trim() || !form.dni || !form.fechaNacimiento}
           className="w-full flex items-center justify-center gap-2 bg-white border-2 border-navy-900 text-navy-900 text-base font-bold py-3.5 rounded-xl disabled:opacity-40"
         >
           <CreditCard size={19} /> Ver carnet antes de enviar
@@ -584,7 +606,7 @@ const InscripcionPage: React.FC = () => {
           </div>
         ) : (
           <button
-            disabled={enviando}
+            disabled={enviando || yaInscripto}
             className="w-full bg-green-500 hover:bg-green-400 text-green-950 text-base font-bold py-4 rounded-xl disabled:opacity-50 shadow-sm transition-colors"
           >
             {enviando ? 'Enviando…' : 'Enviar inscripción'}

@@ -339,3 +339,12 @@ export async function adminEntrarEscuela(escuelaId: number): Promise<EscuelaSess
   localStorage.setItem(ESCUELA_SESSION_KEY, JSON.stringify(session));
   return session;
 }
+
+/** ¿Este DNI ya está inscripto en la escuela? (para avisar antes de cargarlo dos veces) */
+export async function jugadorYaInscripto(escuelaId: number, dni: string): Promise<boolean> {
+  try {
+    return await rpc<boolean>('jugador_ya_inscripto', { p_escuela_id: escuelaId, p_dni: dni });
+  } catch {
+    return false;
+  }
+}
