@@ -46,6 +46,8 @@ export interface Jugador {
 }
 
 export interface EscuelaSession {
+  /** true cuando el admin entró al panel de esta escuela */
+  admin?: boolean;
   token: string;
   nombre: string;
 }
@@ -303,4 +305,12 @@ export async function adminBuscarJugadores(q: string): Promise<JugadorAdmin[]> {
 
 export async function adminCorregirJugador(id: number, datos: { nombre: string; apellido: string; dni: string; fecha: string }): Promise<void> {
   await rpc('admin_corregir_jugador', { p_id: id, p_nombre: datos.nombre, p_apellido: datos.apellido, p_dni: datos.dni, p_fecha: datos.fecha });
+}
+
+/** El admin entra al panel de una escuela (con todas sus funciones) sin usar el usuario de la escuela. */
+export async function adminEntrarEscuela(escuelaId: number): Promise<EscuelaSession> {
+  const rows = await rpc<EscuelaSession[]>('admin_sesion_escuela', { p_escuela_id: escuelaId });
+  const session = { ...rows[0], admin: true };
+  localStorage.setItem(ESCUELA_SESSION_KEY, JSON.stringify(session));
+  return session;
 }

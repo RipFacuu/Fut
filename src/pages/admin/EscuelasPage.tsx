@@ -1,11 +1,12 @@
 import React, { useEffect, useState } from 'react';
-import { Plus, KeyRound, Power, Pencil, X, Save, School, UserPlus } from 'lucide-react';
+import { Plus, KeyRound, Power, Pencil, X, Save, School, UserPlus, Users } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import {
   EscuelaAdmin,
   EscuelasError,
   actualizarEscuela,
+  adminEntrarEscuela,
   asignarUsuario,
   crearEscuela,
   getAdminToken,
@@ -305,6 +306,21 @@ const EscuelasPage: React.FC = () => {
                     </span>
                   </td>
                   <td className="py-2 text-right whitespace-nowrap">
+                    <button
+                      title="Ver y editar los jugadores de esta escuela"
+                      disabled={!esc.activo}
+                      onClick={async () => {
+                        try {
+                          await adminEntrarEscuela(esc.id);
+                          navigate('/escuela');
+                        } catch (e) {
+                          manejarError(e);
+                        }
+                      }}
+                      className="inline-flex items-center gap-1 px-2 py-1 mr-1 rounded-md border border-primary-200 text-primary-700 text-xs hover:bg-primary-50 disabled:opacity-40"
+                    >
+                      <Users size={14} /> Jugadores
+                    </button>
                     <button
                       title="Editar nombre"
                       onClick={() => setEditando({ id: esc.id, nombre: esc.nombre })}

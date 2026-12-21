@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Check, X, LogOut, Search, Phone, School, User, Trash2, CreditCard, Printer, Loader2, HeartPulse, AlertTriangle, FileImage, ChevronDown, ChevronLeft, ChevronRight, Globe, ShieldCheck } from 'lucide-react';
+import { Check, X, LogOut, Search, Phone, School, User, Trash2, CreditCard, Printer, Loader2, HeartPulse, AlertTriangle, FileImage, ChevronDown, ChevronLeft, ChevronRight, Globe, ShieldCheck, Pencil, Save } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import { descargarListaMundialito } from '../utils/listaMundialito';
 import { antecedentesPositivos, descargarFichaPdf, tieneAlertaMedica } from '../utils/fichaMedica';
 import {
@@ -15,6 +16,7 @@ import {
   getEscuelaSession,
   listarJugadores,
   urlDocumento,
+  adminCorregirJugador,
   cuotasEscuela,
   marcarCuota,
 } from '../services/escuelasService';
@@ -205,6 +207,11 @@ const PanelEscuela: React.FC<{ session: EscuelaSession; onSalir: () => void }> =
     setError(e instanceof Error ? e.message : 'Ocurrió un error.');
   };
 
+  // Solo el admin: corregir DNI y fecha de nacimiento
+  const [corrigiendo, setCorrigiendo] = useState<{ id: number; nombre: string; apellido: string; dni: string; fecha: string } | null>(null);
+  const [guardandoCorr, setGuardandoCorr] = useState(false);
+  const [errorCorr, setErrorCorr] = useState('');
+
   const cargar = async () => {
     setCargando(true);
     try {
@@ -316,6 +323,49 @@ const PanelEscuela: React.FC<{ session: EscuelaSession; onSalir: () => void }> =
           </div>
         );
       })()}
+      {corrigiendo && (
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4" onClick={() => !guardandoCorr && setCorrigiendo(null)}>
+          <div className="bg-white rounded-2xl w-full max-w-md p-5 space-y-3" onClick={(e) => e.stopPropagation()}>
+            <h3 className="font-bold text-navy-900 text-lg">Corregir datos del jugador</h3>
+            <p className="text-xs text-slate-500">Solo el administrador puede cambiar el DNI y la fecha de nacimiento.</p>
+            <div className="grid gap-2 sm:grid-cols-2">
+              <label className="text-xs text-slate-500">Nombre<input className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" value={corrigiendo.nombre} onChange={(e) => setCorrigiendo({ ...corrigiendo, nombre: e.target.value })} /></label>
+              <label className="text-xs text-slate-500">Apellido<input className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" value={corrigiendo.apellido} onChange={(e) => setCorrigiendo({ ...corrigiendo, apellido: e.target.value })} /></label>
+              <label className="text-xs text-slate-500">DNI<input inputMode="numeric" className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" value={corrigiendo.dni} onChange={(e) => setCorrigiendo({ ...corrigiendo, dni: e.target.value })} /></label>
+              <label className="text-xs text-slate-500">Fecha de nacimiento<input type="date" className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" value={corrigiendo.fecha} onChange={(e) => setCorrigiendo({ ...corrigiendo, fecha: e.target.value })} /></label>
+            </div>
+            {errorCorr && <p className="text-sm text-red-700">{errorCorr}</p>}
+            <div className="flex justify-end gap-2">
+              <button className="px-3 py-2 text-sm rounded-lg border border-slate-300" disabled={guardandoCorr} onClick={() => setCorrigiendo(null)}>Cancelar</button>
+              <button
+                className="flex items-center gap-1 px-3 py-2 text-sm font-semibold rounded-lg bg-green-600 text-white disabled:opacity-50"
+                disabled={guardandoCorr}
+                onClick={async () => {
+                  setGuardandoCorr(true);
+                  setErrorCorr('');
+                  try {
+                    await adminCorregirJugador(corrigiendo.id, corrigiendo);
+                    setCorrigiendo(null);
+                    await cargar();
+                  } catch (e) {
+                    setErrorCorr(e instanceof Error ? e.message : 'No se pudo guardar.');
+                  } finally {
+                    setGuardandoCorr(false);
+                  }
+                }}
+              >
+                <Save size={15} /> {guardandoCorr ? 'Guardando…' : 'Guardar'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {session.admin && (
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-900">
+          <span><b>Modo administrador:</b> estás viendo el panel de {session.nombre}.</span>
+          <button onClick={onSalir} className="font-semibold underline">Volver al panel de admin</button>
+        </div>
+      )}
       <div className="-mt-4 sm:mt-0 bg-navy-900 text-white sm:rounded-2xl px-4 sm:px-6 py-5 mb-4 flex flex-wrap items-center gap-3">
         <div className="min-w-0">
           <p className="text-[11px] font-bold tracking-[0.18em] uppercase text-green-400">Lista de buena fe</p>
@@ -514,6 +564,17 @@ const PanelEscuela: React.FC<{ session: EscuelaSession; onSalir: () => void }> =
                       <HeartPulse size={14} /> Ficha
                     </button>
                   )}
+                  {session.admin && (
+                    <button
+                      onClick={() => {
+                        setErrorCorr('');
+                        setCorrigiendo({ id: j.id, nombre: j.nombre, apellido: j.apellido, dni: j.dni, fecha: j.fecha_nacimiento });
+                      }}
+                      className="flex items-center gap-1 px-2.5 py-1 rounded-lg border text-xs font-medium text-amber-800 border-amber-300 bg-amber-50"
+                    >
+                      <Pencil size={13} /> DNI / fecha
+                    </button>
+                  )}
                   <span className={cn('px-2 py-0.5 rounded-full text-xs font-medium capitalize', badge[j.estado])}>
                     {j.estado}
                   </span>
@@ -610,10 +671,13 @@ const PanelEscuela: React.FC<{ session: EscuelaSession; onSalir: () => void }> =
 
 const EscuelaPage: React.FC = () => {
   const [session, setSession] = useState<EscuelaSession | null>(getEscuelaSession());
+  const navigate = useNavigate();
 
   const salir = async () => {
+    const eraAdmin = !!session?.admin;
     await escuelaLogout();
     setSession(null);
+    if (eraAdmin) navigate('/admin/escuelas');
   };
 
   return session ? <PanelEscuela session={session} onSalir={salir} /> : <LoginEscuela onLogin={setSession} />;
