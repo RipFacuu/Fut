@@ -299,8 +299,15 @@ export type JugadorAdmin = {
   estado: string;
 };
 
-export async function adminBuscarJugadores(q: string): Promise<JugadorAdmin[]> {
-  return rpc<JugadorAdmin[]>('admin_buscar_jugadores', { p_q: q });
+export async function adminBuscarJugadores(q: string, escuelaId?: number | null): Promise<JugadorAdmin[]> {
+  return rpc<JugadorAdmin[]>('admin_buscar_jugadores', { p_q: q, p_escuela_id: escuelaId || null });
+}
+
+/** Links temporales (10 min) a la foto del documento y a la foto del jugador. Solo admin. */
+export async function adminImagenesJugador(id: number): Promise<{ documento: string | null; foto: string | null }> {
+  const { data, error } = await supabase.functions.invoke('admin-documento', { body: { token: getAdminToken(), jugador_id: id } });
+  if (error || !data?.ok) throw new Error('No se pudieron abrir las imágenes.');
+  return { documento: data.documento, foto: data.foto };
 }
 
 export async function adminCorregirJugador(id: number, datos: { nombre: string; apellido: string; dni: string; fecha: string }): Promise<void> {
