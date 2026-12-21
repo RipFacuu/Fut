@@ -128,8 +128,11 @@ const aDataUrl = async (src: string) => {
 const CARNET_W = 200;
 const CARNET_H = 70;
 const LADO = CARNET_W / 2;
-const SEPARACION = 1; // 1 mm entre carnets
-const MARGEN_SUP = 5; // margen mínimo que dejan las impresoras
+// Espacio vertical parejo: arriba, entre carnets y abajo queda la misma sangría.
+// A4 = 297 mm; 4 carnets de 70 mm = 280 mm; sobran 17 mm repartidos en 5 espacios iguales (3,4 mm).
+const POR_HOJA = 4;
+const ESPACIO = (297 - POR_HOJA * CARNET_H) / (POR_HOJA + 1);
+const MARGEN_SUP = ESPACIO;
 const X0 = (210 - CARNET_W) / 2; // 5 mm a cada lado
 
 function dibujarCarnet(pdf: import('jspdf').jsPDF, frente: string, dorso: string, y: number) {
@@ -156,8 +159,7 @@ export async function descargarCarnetPdf(frente: string, nombreArchivo: string, 
 }
 
 /**
- * Varios carnets en A4: 4 por hoja, de 20 x 7 cm, pegados con 1 mm de separación.
- * Queda un solo margen libre abajo de la hoja.
+ * Varios carnets en A4: 4 por hoja, de 20 x 7 cm, con la misma sangría arriba, entre carnets y abajo.
  */
 export async function descargarCarnetsPdf(
   carnets: { frente: string; etiqueta: string }[],
@@ -167,12 +169,12 @@ export async function descargarCarnetsPdf(
   const { jsPDF } = await import('jspdf');
   const dorso = await aDataUrl('/carnet/dorso.jpg');
   const pdf = new jsPDF({ unit: 'mm', format: 'a4' });
-  const porHoja = 4;
+  const porHoja = POR_HOJA;
 
   carnets.forEach((c, i) => {
     const pos = i % porHoja;
     if (i > 0 && pos === 0) pdf.addPage();
-    const y = MARGEN_SUP + pos * (CARNET_H + SEPARACION);
+    const y = ESPACIO + pos * (CARNET_H + ESPACIO);
     dibujarCarnet(pdf, c.frente, dorso, y);
     onProgreso?.(i + 1);
   });
