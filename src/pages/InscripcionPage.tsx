@@ -77,6 +77,21 @@ const InscripcionPage: React.FC = () => {
       return null;
     });
   };
+  // Otro chico: se borra todo lo del anterior (menos la escuela y el tutor)
+  const limpiarJugador = () => {
+    setForm((f) => ({ ...f, nombre: '', apellido: '', dni: '', fechaNacimiento: '' }));
+    setNombreBloqueado(false);
+    setCodigoDni(null);
+    setLecturaCarnet(null);
+    setFicha(fichaVacia());
+    setFoto(null);
+    setFotoPreview(null);
+  };
+  const empezarOtro = () => {
+    limpiarJugador();
+    quitarDocumento();
+    setDniMsg(null);
+  };
   const [etapaLectura, setEtapaLectura] = useState<'codigo' | 'texto' | 'ia'>('codigo');
   const SIN_CODIGO = 'De este documento no podemos tomar la fecha de nacimiento. Sacale una foto al carnet de la liga del año pasado, al DNI del chico (al frente donde está el código de barras, o el DNI nuevo con QR) o una captura del DNI digital de Mi Argentina.';
 
@@ -91,6 +106,8 @@ const InscripcionPage: React.FC = () => {
     if (!archivo) return;
     // Si ya se escaneó el DNI, un segundo documento (carnet viejo) no lo pisa
     const yaHayDni = !!codigoDni;
+    // DNI del chico que ya estaba cargado: si el documento nuevo es de otro chico, se empieza de cero
+    const dniAnterior = form.dni.replace(/\D/g, '');
     const guardarDoc = () => {
       setDocumento(archivo);
       setDocPreview((prev) => {
@@ -107,6 +124,7 @@ const InscripcionPage: React.FC = () => {
       const conCodigo = datos?.origen === 'codigo' && !!datos.codigo && !!datos.dni && !!datos.fechaNacimiento;
       if (datos && conCodigo) {
         const { escuela, origen: _o, codigo, ...campos } = datos;
+        if (dniAnterior && dniAnterior !== String(campos.dni).replace(/\D/g, '')) limpiarJugador();
         if (yaHayDni) guardarDoc();
         setForm((f) => {
           const nuevo = { ...f, ...campos };
@@ -123,8 +141,13 @@ const InscripcionPage: React.FC = () => {
       // No es el DNI: probamos leerlo con IA (carnets viejos escritos a mano)
       setEtapaLectura('ia');
       const ia = await leerCarnetIA(archivo);
+      const otroChico = !!dniAnterior && !!ia?.dni && ia.dni !== dniAnterior;
+      if (otroChico) {
+        limpiarJugador();
+        guardarDoc();
+      }
       if (ia?.es_carnet && ia.lectura_id) {
-        if (yaHayDni) {
+        if (yaHayDni && !otroChico) {
           // Ya está el DNI: vale el DNI; el carnet queda solo para avisar si la fecha no coincide
           setLecturaCarnet(ia.lectura_id);
           setDniMsg({ ok: true, texto: 'Leímos el carnet. Los datos del DNI ya están cargados y la fecha de nacimiento es la del DNI.' });
@@ -141,6 +164,8 @@ const InscripcionPage: React.FC = () => {
         setDniMsg({ ok: true, texto: 'Listo, tomamos los datos del carnet. Si el nombre tiene algún error lo podés corregir; si la fecha o el DNI están mal, avisale a tu escuela.' });
         return;
       }
+      // No se pudo leer: si había datos de otro documento, se borran para no mezclar chicos
+      if (!yaHayDni && dniAnterior && !otroChico) limpiarJugador();
       const manuscrito = datos?.origen === 'manuscrito';
       const nombre = (ia?.es_carnet && ia.nombre) || (!manuscrito && datos?.nombre) || '';
       const apellido = (ia?.es_carnet && ia.apellido) || (!manuscrito && datos?.apellido) || '';
@@ -151,7 +176,7 @@ const InscripcionPage: React.FC = () => {
         if (match) nuevo.escuelaId = String(match.id);
         return nuevo;
       });
-      if (yaHayDni) {
+      if (yaHayDni && !otroChico) {
         setDniMsg({ ok: true, texto: 'El DNI ya está cargado. No hace falta otro documento.' });
       } else if (ia?.es_carnet) {
         setDniMsg({ ok: false, texto: 'Guardamos la foto del carnet, pero no pudimos leer bien la fecha de nacimiento o el DNI. Probá con otra foto más clara (de frente y con buena luz) o sacale una foto al DNI del chico.' });
@@ -334,6 +359,11 @@ const InscripcionPage: React.FC = () => {
             <div className={'p-3 rounded-lg text-sm ' + (dniMsg.ok ? 'bg-green-50 text-green-700' : 'bg-yellow-50 text-yellow-800')}>
               {dniMsg.texto}
             </div>
+          )}
+          {(form.nombre || form.apellido || form.dni || documento || foto) && !escaneando && (
+            <button type="button" onClick={empezarOtro} className="self-center text-xs font-semibold text-slate-500 hover:text-navy-800 underline">
+              Borrar los datos y cargar otro jugador
+            </button>
           )}
           {docPreview && (
             <div className="flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 p-2.5">
