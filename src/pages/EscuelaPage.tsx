@@ -407,10 +407,10 @@ const PanelEscuela: React.FC<{ session: EscuelaSession; onSalir: () => void }> =
       ) : filtro === 'mundialito' ? (
         <div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
           <div className="px-4 pt-4 pb-3 text-center">
-            <p className="font-display text-xl font-extrabold uppercase tracking-wide text-navy-900">
+            <p className="font-display text-lg sm:text-xl font-extrabold uppercase tracking-wide text-navy-900 leading-tight">
               Mundialito {new Date().getMonth() === 11 ? new Date().getFullYear() + 1 : new Date().getFullYear()} · Lista de buena fe
             </p>
-            <div className="flex justify-between text-sm text-slate-600 mt-2">
+            <div className="flex flex-wrap justify-center sm:justify-between gap-x-4 gap-y-1 text-sm text-slate-600 mt-2">
               <span>Escuela / club: <b>{session.nombre}</b></span>
               <span>Jugadores: <b>{visibles.length}</b></span>
             </div>
@@ -420,7 +420,23 @@ const PanelEscuela: React.FC<{ session: EscuelaSession; onSalir: () => void }> =
               Todavía no hay jugadores en la lista del Mundialito. Se agregan con el botón “Mundialito” de cada jugador, en la vista “Todos”.
             </p>
           ) : (
-            <div className="overflow-x-auto">
+            <>
+            {/* Celular: una fila por jugador, sin tabla ancha */}
+            <ol className="sm:hidden divide-y divide-slate-100 border-t border-slate-100">
+              {[...visibles].sort((a, b) => a.fecha_nacimiento.localeCompare(b.fecha_nacimiento) || a.apellido.localeCompare(b.apellido)).map((j, i) => (
+                <li key={j.id} className="flex gap-3 px-4 py-3">
+                  <span className="w-6 shrink-0 text-right font-bold text-slate-400">{i + 1}</span>
+                  <div className="min-w-0">
+                    <p className="font-semibold text-slate-900 break-words">{j.apellido.toUpperCase()}, {j.nombre}</p>
+                    <p className="text-[13px] text-slate-600 mt-0.5">
+                      DNI {j.dni ? j.dni.replace(/\B(?=(\d{3})+(?!\d))/g, '.') : '—'} · {j.fecha_nacimiento ? formatoFecha(j.fecha_nacimiento) : '—'}
+                    </p>
+                    <span className="inline-block mt-1 text-[11px] font-bold rounded-full bg-navy-900 text-white px-2 py-0.5">Cat. {j.fecha_nacimiento.slice(0, 4) || '—'}</span>
+                  </div>
+                </li>
+              ))}
+            </ol>
+            <div className="hidden sm:block overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
                   <tr className="bg-navy-900 text-white text-xs uppercase tracking-wide">
@@ -446,6 +462,7 @@ const PanelEscuela: React.FC<{ session: EscuelaSession; onSalir: () => void }> =
                 </tbody>
               </table>
             </div>
+            </>
           )}
         </div>
       ) : visibles.length === 0 ? (
