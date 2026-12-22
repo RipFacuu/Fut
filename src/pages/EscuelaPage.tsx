@@ -357,13 +357,14 @@ const PanelEscuela: React.FC<{ session: EscuelaSession; onSalir: () => void }> =
       </div>
 
       <div className="px-3 sm:px-0">
-      <div className="chips-scroll flex gap-2 mb-3">
+      {/* Celular: todos los filtros a la vista en 2 filas de 3 (sin deslizar); compu: una fila */}
+      <div className="grid grid-cols-3 gap-1.5 sm:flex sm:flex-wrap sm:gap-2 mb-3">
         {ESTADOS.map((e) => (
           <button
             key={e.key}
             onClick={() => setFiltro(e.key)}
             className={cn(
-              'px-3.5 py-2 rounded-full text-sm font-semibold border whitespace-nowrap flex-shrink-0',
+              'px-1.5 sm:px-3.5 py-2 rounded-full text-[13px] sm:text-sm font-semibold border whitespace-nowrap text-center',
               filtro === e.key ? 'bg-navy-900 text-white border-navy-900' : 'bg-white text-slate-700 border-slate-200'
             )}
           >
@@ -487,7 +488,7 @@ const PanelEscuela: React.FC<{ session: EscuelaSession; onSalir: () => void }> =
                     <User className="text-gray-400" />
                   )}
                 </button>
-                <div className="min-w-0">
+                <div className="min-w-0 flex-1 basis-48">
                   <p className="font-semibold">
                     {j.apellido}, {j.nombre}
                   </p>
@@ -535,7 +536,7 @@ const PanelEscuela: React.FC<{ session: EscuelaSession; onSalir: () => void }> =
                     </p>
                   )}
                 </div>
-                <div className="ml-auto flex items-center gap-2">
+                <div className="ml-auto flex flex-wrap items-center gap-2 w-full sm:w-auto">
                   <button
                     type="button"
                     onClick={() =>
