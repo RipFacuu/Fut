@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { AlertTriangle, Check, CreditCard, FileImage, Loader2, Pencil, Printer, Save, Search, X } from 'lucide-react';
 import { descargarCarnetPdf, descargarCarnetsPdf, generarFrenteCarnet } from '../../utils/carnet';
 import { useAuth } from '../../contexts/AuthContext';
-import { EscuelaAdmin, EscuelasError, JugadorAdmin, adminBuscarJugadores, adminCorregirJugador, adminFotosEscuela, adminImagenesJugador, adminRevisarJugador, listarEscuelas } from '../../services/escuelasService';
+import { EscuelaAdmin, EscuelasError, LIGAS_ESCUELAS, JugadorAdmin, adminBuscarJugadores, adminCorregirJugador, adminFotosEscuela, adminImagenesJugador, adminRevisarJugador, listarEscuelas } from '../../services/escuelasService';
 
 const inputCls = 'w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500';
 const fmt = (f: string) => f.split('-').reverse().join('/');
@@ -40,6 +40,7 @@ const JugadoresPage: React.FC = () => {
   const [guardando, setGuardando] = useState(false);
   const [escuelas, setEscuelas] = useState<EscuelaAdmin[]>([]);
   const [escuelaId, setEscuelaId] = useState<number | null>(null);
+  const [ligaId, setLigaId] = useState<number | null>(null);
   const [viendo, setViendo] = useState<{ jugador: JugadorAdmin; documento: string | null; foto: string | null } | null>(null);
   const [abriendo, setAbriendo] = useState<number | null>(null);
   const [soloRevision, setSoloRevision] = useState(false);
@@ -63,12 +64,12 @@ const JugadoresPage: React.FC = () => {
       .then((l) => setPendientesRevision(l.length))
       .catch(() => {});
 
-  const buscar = async (texto = q, esc = escuelaId, rev = soloRevision) => {
+  const buscar = async (texto = q, esc = escuelaId, rev = soloRevision, liga = ligaId) => {
     setCargando(true);
     setError('');
     contarRevision();
     try {
-      setLista(await adminBuscarJugadores(texto, esc, rev));
+      setLista(await adminBuscarJugadores(texto, esc, rev, liga));
     } catch (e) {
       manejarError(e);
     } finally {
@@ -297,18 +298,38 @@ const JugadoresPage: React.FC = () => {
         <span className="rounded-full bg-white/70 px-2.5 py-0.5">{soloRevision ? 'Ver todos' : pendientesRevision}</span>
       </button>
 
+      <div className="grid grid-cols-3 gap-2">
+        {[{ id: null as number | null, nombre: 'Todas las ligas' }, ...LIGAS_ESCUELAS].map((l) => (
+          <button
+            key={String(l.id)}
+            type="button"
+            onClick={() => {
+              setLigaId(l.id);
+              setEscuelaId(null);
+              buscar(q, null, soloRevision, l.id);
+            }}
+            className={
+              'rounded-lg border py-2 px-2 text-sm font-semibold ' +
+              (ligaId === l.id ? 'bg-navy-900 text-white border-navy-900' : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50')
+            }
+          >
+            {l.nombre}
+          </button>
+        ))}
+      </div>
+
       <select
         className={inputCls}
         value={escuelaId ?? ''}
         onChange={(e) => {
           const id = e.target.value ? Number(e.target.value) : null;
           setEscuelaId(id);
-          buscar(q, id, soloRevision);
+          buscar(q, id, soloRevision, ligaId);
         }}
       >
-        <option value="">Todas las escuelas</option>
-        {escuelas.map((e) => (
-          <option key={e.id} value={e.id}>{e.nombre}</option>
+        <option value="">{ligaId ? `Todas las escuelas de ${LIGAS_ESCUELAS.find((l) => l.id === ligaId)?.nombre}` : 'Todas las escuelas'}</option>
+        {escuelas.filter((e) => !ligaId || e.liga_id === ligaId).map((e) => (
+          <option key={e.id} value={e.id}>{e.nombre}{!ligaId ? ` · ${e.liga_id === 2 ? 'LIFUFE' : 'Participando'}` : ''}</option>
         ))}
       </select>
 

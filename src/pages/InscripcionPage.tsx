@@ -3,7 +3,7 @@ import { CheckCircle2, Camera, ScanLine, Loader2, CreditCard, ShieldCheck, Heart
 import { ANTECEDENTES, DECLARACION, FichaMedica, fichaVacia } from '../utils/fichaMedica';
 import { leerDni, comprimirFoto, comprimirDocumento } from '../utils/dni';
 import CarnetModal from '../components/CarnetModal';
-import { EscuelaPublica, escuelasPublicas, inscribirJugador, jugadorYaInscripto, leerCarnetIA, subirFotoJugador } from '../services/escuelasService';
+import { EscuelaPublica, LIGAS_ESCUELAS, escuelasPublicas, inscribirJugador, jugadorYaInscripto, leerCarnetIA, subirFotoJugador } from '../services/escuelasService';
 
 const inputCls =
   'w-full bg-white border border-slate-300 rounded-xl px-3.5 py-3 text-[15px] text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-navy-500 focus:ring-2 focus:ring-navy-100';
@@ -33,6 +33,8 @@ const vacio = {
 
 const InscripcionPage: React.FC = () => {
   const [escuelas, setEscuelas] = useState<EscuelaPublica[]>([]);
+  // Primero se elige la liga y después aparecen solo sus escuelas
+  const [ligaId, setLigaId] = useState<number | null>(null);
   const [form, setForm] = useState(vacio);
   const [ficha, setFicha] = useState<FichaMedica>(fichaVacia);
   const acepta = ficha.acepta;
@@ -322,16 +324,36 @@ const InscripcionPage: React.FC = () => {
       )}
 
       <form onSubmit={enviar} className="space-y-3 sm:space-y-4">
-        <Paso n={1} titulo="Escuela *">
+        <Paso n={1} titulo="Liga y escuela *">
+          <div className="grid grid-cols-2 gap-2 mb-3">
+            {LIGAS_ESCUELAS.map((l) => (
+              <button
+                key={l.id}
+                type="button"
+                onClick={() => {
+                  if (ligaId === l.id) return;
+                  setLigaId(l.id);
+                  setForm((f) => ({ ...f, escuelaId: '' }));
+                }}
+                className={
+                  'rounded-xl border-2 py-3 px-2 text-sm font-bold transition-colors ' +
+                  (ligaId === l.id ? 'border-navy-900 bg-navy-900 text-white' : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300')
+                }
+              >
+                {l.nombre}
+              </button>
+            ))}
+          </div>
           <select
+            disabled={!ligaId}
             ref={escuelaRef}
             className={`${inputCls} ${error && !form.escuelaId ? 'border-red-400 ring-2 ring-red-200' : ''}`}
             value={form.escuelaId}
             onChange={set('escuelaId')}
             required
           >
-            <option value="">Elegí la escuela</option>
-            {escuelas.map((e) => (
+            <option value="">{ligaId ? 'Elegí la escuela' : 'Primero elegí la liga'}</option>
+            {escuelas.filter((e) => e.liga_id === ligaId).map((e) => (
               <option key={e.id} value={e.id}>
                 {e.nombre}
               </option>

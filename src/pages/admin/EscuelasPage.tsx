@@ -3,6 +3,7 @@ import { Plus, KeyRound, Power, Pencil, X, Save, School, UserPlus, Users } from 
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import {
+  LIGAS_ESCUELAS,
   EscuelaAdmin,
   EscuelasError,
   actualizarEscuela,
@@ -24,7 +25,8 @@ const EscuelasPage: React.FC = () => {
   const [error, setError] = useState('');
   const [aviso, setAviso] = useState('');
   const [creando, setCreando] = useState(false);
-  const [form, setForm] = useState({ nombre: '', usuario: '', password: '' });
+  const [form, setForm] = useState({ nombre: '', usuario: '', password: '', ligaId: 1 });
+  const [ligaFiltro, setLigaFiltro] = useState<number>(1);
   const [editando, setEditando] = useState<{ id: number; nombre: string } | null>(null);
   const [cambiandoPass, setCambiandoPass] = useState<{ id: number; password: string } | null>(null);
   const [asignando, setAsignando] = useState<{ id: number; usuario: string; password: string } | null>(null);
@@ -78,8 +80,8 @@ const EscuelasPage: React.FC = () => {
   const handleCrear = (e: React.FormEvent) => {
     e.preventDefault();
     ejecutar(async () => {
-      await crearEscuela(form.nombre, form.usuario, form.password);
-      setForm({ nombre: '', usuario: '', password: '' });
+      await crearEscuela(form.nombre, form.usuario, form.password, form.ligaId);
+      setForm({ nombre: '', usuario: '', password: '', ligaId: form.ligaId });
       setCreando(false);
     }, `Escuela creada. Usuario: ${form.usuario.trim().toLowerCase()}`);
   };
@@ -116,7 +118,7 @@ const EscuelasPage: React.FC = () => {
           </p>
         </div>
         <button
-          onClick={() => setCreando(true)}
+          onClick={() => { setForm((f) => ({ ...f, ligaId: ligaFiltro })); setCreando(true); }}
           className="ml-auto flex items-center gap-2 bg-primary-600 text-white px-4 py-2 rounded-md text-sm hover:bg-primary-700"
         >
           <Plus size={16} /> Nueva escuela
@@ -128,6 +130,14 @@ const EscuelasPage: React.FC = () => {
 
       {creando && (
         <form onSubmit={handleCrear} className="mb-6 p-4 border border-gray-200 rounded-md bg-gray-50 grid gap-3 sm:grid-cols-3">
+          <div className="sm:col-span-3">
+            <label className="block text-xs font-medium text-gray-600 mb-1">Liga</label>
+            <select className={inputCls} value={form.ligaId} onChange={(e) => setForm({ ...form, ligaId: Number(e.target.value) })}>
+              {LIGAS_ESCUELAS.map((l) => (
+                <option key={l.id} value={l.id}>{l.nombre}</option>
+              ))}
+            </select>
+          </div>
           <div>
             <label className="block text-xs font-medium text-gray-600 mb-1">Nombre de la escuela</label>
             <input
@@ -170,6 +180,22 @@ const EscuelasPage: React.FC = () => {
         </form>
       )}
 
+      <div className="flex gap-2 mb-3">
+        {LIGAS_ESCUELAS.map((l) => (
+          <button
+            key={l.id}
+            type="button"
+            onClick={() => setLigaFiltro(l.id)}
+            className={
+              'rounded-lg border py-2 px-4 text-sm font-semibold ' +
+              (ligaFiltro === l.id ? 'bg-navy-900 text-white border-navy-900' : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50')
+            }
+          >
+            {l.nombre} ({escuelas.filter((e) => (e.liga_id ?? 1) === l.id).length})
+          </button>
+        ))}
+      </div>
+
       {escuelas.length > 0 && (
         <input
           className={inputCls + ' mb-4 max-w-sm'}
@@ -199,7 +225,7 @@ const EscuelasPage: React.FC = () => {
             </thead>
             <tbody>
               {escuelas
-                .filter((esc) => esc.nombre.toLowerCase().includes(buscar.trim().toLowerCase()))
+                .filter((esc) => (esc.liga_id ?? 1) === ligaFiltro && esc.nombre.toLowerCase().includes(buscar.trim().toLowerCase()))
                 .map((esc) => (
                 <tr key={esc.id} className="border-b last:border-0 align-top">
                   <td className="py-2 pr-3">

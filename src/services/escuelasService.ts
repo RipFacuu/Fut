@@ -4,9 +4,16 @@ import { supabase } from '../lib/supabase';
 export const ADMIN_TOKEN_KEY = 'admin_rpc_token';
 export const ESCUELA_SESSION_KEY = 'escuela_session';
 
+/** Ligas que tienen escuelas propias */
+export const LIGAS_ESCUELAS = [
+  { id: 1, nombre: 'Liga Participando' },
+  { id: 2, nombre: 'LIFUFE' },
+] as const;
+
 export interface EscuelaAdmin {
   id: number;
   nombre: string;
+  liga_id: number | null;
   usuario: string | null;
   activo: boolean;
   created_at: string;
@@ -18,6 +25,7 @@ export interface EscuelaAdmin {
 export interface EscuelaPublica {
   id: number;
   nombre: string;
+  liga_id: number | null;
 }
 
 export type EstadoJugador = 'pendiente' | 'aprobado' | 'rechazado';
@@ -101,8 +109,8 @@ export async function listarEscuelas(): Promise<EscuelaAdmin[]> {
   return rpc<EscuelaAdmin[]>('admin_listar_escuelas', { p_token: getAdminToken() });
 }
 
-export async function crearEscuela(nombre: string, usuario: string, password: string): Promise<void> {
-  await rpc('admin_crear_escuela', { p_token: getAdminToken(), p_nombre: nombre, p_usuario: usuario, p_password: password });
+export async function crearEscuela(nombre: string, usuario: string, password: string, ligaId = 1): Promise<void> {
+  await rpc('admin_crear_escuela', { p_token: getAdminToken(), p_nombre: nombre, p_usuario: usuario, p_password: password, p_liga_id: ligaId });
 }
 
 export async function actualizarEscuela(id: number, cambios: { nombre?: string; activo?: boolean; password?: string }): Promise<void> {
@@ -304,8 +312,8 @@ export type JugadorAdmin = {
   revision_admin: boolean;
 };
 
-export async function adminBuscarJugadores(q: string, escuelaId?: number | null, soloRevision = false): Promise<JugadorAdmin[]> {
-  const filas = await rpc<JugadorAdmin[]>('admin_buscar_jugadores', { p_q: q, p_escuela_id: escuelaId || null, p_solo_revision: soloRevision });
+export async function adminBuscarJugadores(q: string, escuelaId?: number | null, soloRevision = false, ligaId?: number | null): Promise<JugadorAdmin[]> {
+  const filas = await rpc<JugadorAdmin[]>('admin_buscar_jugadores', { p_q: q, p_escuela_id: escuelaId || null, p_solo_revision: soloRevision, p_liga_id: ligaId || null });
   return filas.map((j) => ({ ...j, dni: j.dni ?? '', fecha_nacimiento: j.fecha_nacimiento ?? '' }));
 }
 
