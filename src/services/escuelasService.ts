@@ -52,6 +52,7 @@ export interface Jugador {
   fecha_carnet: string | null;
   origen_datos: 'dni' | 'carnet';
   revision_admin?: boolean;
+  visto_escuela?: boolean;
 }
 
 export interface EscuelaSession {
@@ -364,4 +365,9 @@ export async function adminFotosEscuela(escuelaId: number): Promise<Record<strin
   });
   if (error || !data?.ok) throw new Error('No se pudieron cargar las fotos.');
   return data.fotos as Record<string, string>;
+}
+
+/** La escuela ya vio las inscripciones nuevas (apaga la campanita) */
+export async function escuelaMarcarVistos(): Promise<void> {
+  await rpc('escuela_marcar_vistos', { p_token: getEscuelaSession()?.token });
 }

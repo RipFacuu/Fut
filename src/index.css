@@ -413,3 +413,10 @@
   .reveal-on [data-reveal] { opacity: 1 !important; transform: none !important; transition: none !important; }
   .lift:hover { transform: none; }
 }
+
+/* Campanita de inscripciones nuevas */
+@keyframes campana {
+  0%, 60%, 100% { transform: rotate(0); }
+  10%, 30% { transform: rotate(14deg); }
+  20%, 40% { transform: rotate(-14deg); }
+}

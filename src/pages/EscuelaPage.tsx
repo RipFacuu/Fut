@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Check, X, LogOut, Search, Phone, School, User, Trash2, CreditCard, HeartPulse, AlertTriangle, FileImage, ChevronDown, ChevronLeft, ChevronRight, Globe, ShieldCheck, Pencil, Save } from 'lucide-react';
+import { Check, X, LogOut, Search, Phone, School, User, Trash2, CreditCard, HeartPulse, AlertTriangle, FileImage, ChevronDown, ChevronLeft, ChevronRight, Globe, ShieldCheck, Pencil, Save, Bell } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { descargarListaMundialito } from '../utils/listaMundialito';
 import { antecedentesPositivos, descargarFichaPdf, tieneAlertaMedica } from '../utils/fichaMedica';
@@ -17,6 +17,7 @@ import {
   listarJugadores,
   urlDocumento,
   adminCorregirJugador,
+  escuelaMarcarVistos,
   cuotasEscuela,
   marcarCuota,
 } from '../services/escuelasService';
@@ -199,6 +200,65 @@ const PanelEscuela: React.FC<{ session: EscuelaSession; onSalir: () => void }> =
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // ---- Campanita: inscripciones nuevas que la escuela todavía no vio ----
+  const nuevos = useMemo(
+    () => jugadores.filter((j) => j.visto_escuela === false).sort((a, b) => b.created_at.localeCompare(a.created_at)),
+    [jugadores]
+  );
+  const [avisosAbiertos, setAvisosAbiertos] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
+  const idsConocidos = React.useRef<Set<number> | null>(null);
+
+  // Revisa cada 45 s si entró alguien nuevo mientras el panel está abierto
+  useEffect(() => {
+    const revisar = async () => {
+      try {
+        const lista = await listarJugadores();
+        const antes = idsConocidos.current;
+        const llegados = antes ? lista.filter((j) => !antes.has(j.id)) : [];
+        idsConocidos.current = new Set(lista.map((j) => j.id));
+        if (antes && llegados.length) {
+          setJugadores(lista);
+          fotosEscuela().then(setFotos).catch(() => undefined);
+          const texto = llegados.length === 1 ? `Nueva inscripción: ${llegados[0].nombre} ${llegados[0].apellido}` : `${llegados.length} inscripciones nuevas`;
+          setToast(texto);
+          setTimeout(() => setToast(null), 7000);
+          try {
+            if ('Notification' in window && Notification.permission === 'granted') new Notification('Liga · ' + session.nombre, { body: texto, icon: '/icon-192.png' });
+          } catch {
+            /* sin notificaciones del navegador */
+          }
+        }
+      } catch {
+        /* se reintenta en la próxima vuelta */
+      }
+    };
+    revisar();
+    const t = setInterval(revisar, 45000);
+    return () => clearInterval(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const abrirAvisos = () => {
+    const abrir = !avisosAbiertos;
+    setAvisosAbiertos(abrir);
+    try {
+      if (abrir && 'Notification' in window && Notification.permission === 'default') Notification.requestPermission();
+    } catch {
+      /* nada */
+    }
+  };
+  const marcarVistos = async () => {
+    setAvisosAbiertos(false);
+    if (!nuevos.length || session.admin) return; // si entra el admin, no se las apaga a la escuela
+    setJugadores((prev) => prev.map((j) => ({ ...j, visto_escuela: true })));
+    try {
+      await escuelaMarcarVistos();
+    } catch {
+      /* nada */
+    }
+  };
+
   const cambiar = async (
     j: Jugador,
     cambios: { estado?: EstadoJugador; carnet?: boolean; cuota?: boolean; seguro?: boolean; mundialito?: boolean }
@@ -330,6 +390,11 @@ const PanelEscuela: React.FC<{ session: EscuelaSession; onSalir: () => void }> =
           </div>
         </div>
       )}
+      {toast && (
+        <div className="fixed top-20 left-1/2 -translate-x-1/2 z-[70] anim-pop flex items-center gap-2 bg-amber-400 text-amber-950 font-semibold text-sm rounded-full px-4 py-2.5 shadow-lg" role="status">
+          <Bell size={16} /> {toast}
+        </div>
+      )}
       {session.admin && (
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-900">
           <span><b>Modo administrador:</b> estás viendo el panel de {session.nombre}.</span>
@@ -350,6 +415,40 @@ const PanelEscuela: React.FC<{ session: EscuelaSession; onSalir: () => void }> =
           >
             <Globe size={16} /> Lista Mundialito
           </button>
+          <div className="relative">
+            <button
+              onClick={abrirAvisos}
+              aria-label="Inscripciones nuevas"
+              className={'relative flex items-center gap-1.5 px-3 py-2 text-sm font-semibold rounded-lg text-white ' + (nuevos.length ? 'bg-amber-500 hover:bg-amber-400 text-navy-950' : 'bg-white/10 hover:bg-white/15')}
+            >
+              <Bell size={16} className={nuevos.length ? 'animate-[campana_1.2s_ease-in-out_infinite]' : ''} />
+              {nuevos.length ? `${nuevos.length} nueva${nuevos.length === 1 ? '' : 's'}` : 'Avisos'}
+            </button>
+            {avisosAbiertos && (
+              <div className="fixed inset-x-3 top-52 sm:absolute sm:inset-x-auto sm:top-auto sm:right-0 sm:mt-2 sm:w-80 bg-white text-slate-800 rounded-xl shadow-xl border border-slate-200 z-40 overflow-hidden anim-fade-in">
+                <p className="px-4 py-3 font-bold text-navy-900 border-b border-slate-100">Inscripciones nuevas</p>
+                {nuevos.length === 0 ? (
+                  <p className="px-4 py-4 text-sm text-slate-500">No hay inscripciones nuevas. Te avisamos acá apenas se inscriba alguien.</p>
+                ) : (
+                  <>
+                    <ul className="max-h-72 overflow-y-auto divide-y divide-slate-100">
+                      {nuevos.map((j) => (
+                        <li key={j.id} className="px-4 py-2.5">
+                          <p className="font-semibold text-sm">{j.apellido}, {j.nombre}</p>
+                          <p className="text-xs text-slate-500">
+                            Se inscribió el {new Date(j.created_at).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}
+                          </p>
+                        </li>
+                      ))}
+                    </ul>
+                    <button onClick={marcarVistos} className="w-full px-4 py-3 text-sm font-semibold text-green-700 hover:bg-green-50 border-t border-slate-100">
+                      Listo, ya las vi
+                    </button>
+                  </>
+                )}
+              </div>
+            )}
+          </div>
           <button onClick={onSalir} className="flex items-center gap-1.5 px-3 py-2 text-sm font-semibold rounded-lg bg-white/10 hover:bg-white/15 text-white">
             <LogOut size={16} /> Salir
           </button>
@@ -491,6 +590,9 @@ const PanelEscuela: React.FC<{ session: EscuelaSession; onSalir: () => void }> =
                 <div className="min-w-0 flex-1 basis-48">
                   <p className="font-semibold">
                     {j.apellido}, {j.nombre}
+                    {j.visto_escuela === false && (
+                      <span className="ml-2 align-middle text-[10px] font-extrabold uppercase tracking-wide bg-amber-400 text-amber-950 rounded-full px-2 py-0.5">Nuevo</span>
+                    )}
                   </p>
                   <p className="text-sm text-gray-500">
                     {j.dni ? <>DNI {j.dni} · {formatoFecha(j.fecha_nacimiento)} · Categoría {j.fecha_nacimiento.slice(0, 4)}</> : 'DNI y fecha: los carga el administrador mirando el carnet'}
