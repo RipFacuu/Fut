@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Plus, KeyRound, Power, Pencil, X, Save, School, UserPlus, Users } from 'lucide-react';
+import { Plus, KeyRound, Power, Pencil, Save, School, UserPlus, Users } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import {
@@ -210,128 +210,94 @@ const EscuelasPage: React.FC = () => {
       ) : escuelas.length === 0 ? (
         <p className="text-gray-500 text-sm">Todavía no hay escuelas. Creá la primera con “Nueva escuela”.</p>
       ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="text-left text-gray-500 border-b">
-                <th className="py-2 pr-3">Escuela</th>
-                <th className="py-2 pr-3">Usuario</th>
-                <th className="py-2 pr-3 text-center">Inscriptos</th>
-                <th className="py-2 pr-3 text-center">Pendientes</th>
-                <th className="py-2 pr-3 text-center">Aprobados</th>
-                <th className="py-2 pr-3">Estado</th>
-                <th className="py-2 text-right">Acciones</th>
-              </tr>
-            </thead>
-            <tbody>
-              {escuelas
-                .filter((esc) => (esc.liga_id ?? 1) === ligaFiltro && esc.nombre.toLowerCase().includes(buscar.trim().toLowerCase()))
-                .map((esc) => (
-                <tr key={esc.id} className="border-b last:border-0 align-top">
-                  <td className="py-2 pr-3">
-                    {editando?.id === esc.id ? (
-                      <div className="flex gap-1">
-                        <input
-                          className={inputCls}
-                          value={editando.nombre}
-                          onChange={(e) => setEditando({ ...editando, nombre: e.target.value })}
-                        />
+        <>
+          {/* Editores (nombre, contraseña, usuario) en una ventana: se usan cómodos también desde el celular */}
+          {(editando || cambiandoPass || asignando) && (
+            <div className="fixed inset-0 z-[60] bg-black/50 flex items-end sm:items-center justify-center p-3" onClick={() => { setEditando(null); setCambiandoPass(null); setAsignando(null); }}>
+              <div className="w-full max-w-md bg-white rounded-2xl p-5 space-y-3" onClick={(e) => e.stopPropagation()}>
+                {(() => {
+                  const id = editando?.id ?? cambiandoPass?.id ?? asignando?.id;
+                  const esc = escuelas.find((x) => x.id === id);
+                  if (!esc) return null;
+                  const cerrar = () => { setEditando(null); setCambiandoPass(null); setAsignando(null); };
+                  if (editando) {
+                    return (
+                      <>
+                        <h3 className="font-bold text-gray-900 text-lg">Editar nombre</h3>
+                        <input className={inputCls} value={editando.nombre} autoFocus onChange={(e) => setEditando({ ...editando, nombre: e.target.value })} />
+                        <div className="flex gap-2 justify-end">
+                          <button onClick={cerrar} className="px-4 py-2 rounded-lg border border-gray-300 text-sm">Cancelar</button>
+                          <button
+                            disabled={!editando.nombre.trim()}
+                            onClick={() => ejecutar(async () => { await actualizarEscuela(esc.id, { nombre: editando.nombre }); setEditando(null); }, 'Nombre actualizado.')}
+                            className="inline-flex items-center gap-1 px-4 py-2 rounded-lg bg-green-600 text-white text-sm font-semibold disabled:opacity-40"
+                          >
+                            <Save size={16} /> Guardar
+                          </button>
+                        </div>
+                      </>
+                    );
+                  }
+                  if (cambiandoPass) {
+                    return (
+                      <>
+                        <h3 className="font-bold text-gray-900 text-lg">Cambiar contraseña</h3>
+                        <p className="text-sm text-gray-500">{esc.nombre} · usuario <b className="font-mono">{esc.usuario}</b></p>
+                        <input className={inputCls} placeholder="Nueva contraseña (mínimo 6)" autoFocus autoCapitalize="none" autoComplete="new-password" value={cambiandoPass.password} onChange={(e) => setCambiandoPass({ ...cambiandoPass, password: e.target.value })} />
+                        <div className="flex gap-2 justify-end">
+                          <button onClick={cerrar} className="px-4 py-2 rounded-lg border border-gray-300 text-sm">Cancelar</button>
+                          <button
+                            disabled={cambiandoPass.password.length < 6}
+                            onClick={() => ejecutar(async () => { await actualizarEscuela(esc.id, { password: cambiandoPass.password }); setCambiandoPass(null); }, `Contraseña de ${esc.nombre} actualizada.`)}
+                            className="inline-flex items-center gap-1 px-4 py-2 rounded-lg bg-green-600 text-white text-sm font-semibold disabled:opacity-40"
+                          >
+                            <Save size={16} /> Guardar
+                          </button>
+                        </div>
+                      </>
+                    );
+                  }
+                  return (
+                    <>
+                      <h3 className="font-bold text-gray-900 text-lg">Asignar usuario</h3>
+                      <p className="text-sm text-gray-500">{esc.nombre}</p>
+                      <input className={inputCls} placeholder="Usuario" autoFocus autoCapitalize="none" autoComplete="off" value={asignando!.usuario} onChange={(e) => setAsignando({ ...asignando!, usuario: e.target.value.replace(/\s/g, '') })} />
+                      <input className={inputCls} placeholder="Contraseña (mínimo 6)" autoCapitalize="none" autoComplete="new-password" value={asignando!.password} onChange={(e) => setAsignando({ ...asignando!, password: e.target.value })} />
+                      <div className="flex gap-2 justify-end">
+                        <button onClick={cerrar} className="px-4 py-2 rounded-lg border border-gray-300 text-sm">Cancelar</button>
                         <button
-                          title="Guardar"
-                          onClick={() =>
-                            ejecutar(async () => {
-                              await actualizarEscuela(esc.id, { nombre: editando.nombre });
-                              setEditando(null);
-                            }, 'Nombre actualizado.')
-                          }
-                          className="p-2 text-green-700"
+                          disabled={!asignando!.usuario || asignando!.password.length < 6}
+                          onClick={() => ejecutar(async () => { await asignarUsuario(esc.id, asignando!.usuario, asignando!.password); setAsignando(null); }, `Usuario asignado a ${esc.nombre}: ${asignando!.usuario.toLowerCase()}`)}
+                          className="inline-flex items-center gap-1 px-4 py-2 rounded-lg bg-green-600 text-white text-sm font-semibold disabled:opacity-40"
                         >
-                          <Save size={16} />
-                        </button>
-                        <button title="Cancelar" onClick={() => setEditando(null)} className="p-2 text-gray-500">
-                          <X size={16} />
+                          <Save size={16} /> Guardar
                         </button>
                       </div>
-                    ) : (
-                      <span className="font-medium">{esc.nombre}</span>
-                    )}
-                    {cambiandoPass?.id === esc.id && (
-                      <div className="flex gap-1 mt-2">
-                        <input
-                          className={inputCls}
-                          placeholder="Nueva contraseña"
-                          value={cambiandoPass.password}
-                          onChange={(e) => setCambiandoPass({ ...cambiandoPass, password: e.target.value })}
-                        />
-                        <button
-                          title="Guardar contraseña"
-                          disabled={cambiandoPass.password.length < 6}
-                          onClick={() =>
-                            ejecutar(async () => {
-                              await actualizarEscuela(esc.id, { password: cambiandoPass.password });
-                              setCambiandoPass(null);
-                            }, `Contraseña de ${esc.nombre} actualizada.`)
-                          }
-                          className="p-2 text-green-700 disabled:opacity-40"
-                        >
-                          <Save size={16} />
-                        </button>
-                        <button title="Cancelar" onClick={() => setCambiandoPass(null)} className="p-2 text-gray-500">
-                          <X size={16} />
-                        </button>
-                      </div>
-                    )}
-                    {asignando?.id === esc.id && (
-                      <div className="grid gap-1 mt-2 sm:grid-cols-[1fr_1fr_auto_auto]">
-                        <input
-                          className={inputCls}
-                          placeholder="Usuario"
-                          autoCapitalize="none"
-                          value={asignando.usuario}
-                          onChange={(e) => setAsignando({ ...asignando, usuario: e.target.value.replace(/\s/g, '') })}
-                        />
-                        <input
-                          className={inputCls}
-                          placeholder="Contraseña (mín. 6)"
-                          value={asignando.password}
-                          onChange={(e) => setAsignando({ ...asignando, password: e.target.value })}
-                        />
-                        <button
-                          title="Guardar usuario"
-                          disabled={!asignando.usuario || asignando.password.length < 6}
-                          onClick={() =>
-                            ejecutar(async () => {
-                              await asignarUsuario(esc.id, asignando.usuario, asignando.password);
-                              setAsignando(null);
-                            }, `Usuario asignado a ${esc.nombre}: ${asignando.usuario.toLowerCase()}`)
-                          }
-                          className="p-2 text-green-700 disabled:opacity-40"
-                        >
-                          <Save size={16} />
-                        </button>
-                        <button title="Cancelar" onClick={() => setAsignando(null)} className="p-2 text-gray-500">
-                          <X size={16} />
-                        </button>
-                      </div>
-                    )}
-                  </td>
-                  <td className="py-2 pr-3 font-mono">
-                    {esc.usuario ?? <span className="font-sans text-xs text-gray-400">Sin usuario</span>}
-                  </td>
-                  <td className="py-2 pr-3 text-center">{esc.total}</td>
-                  <td className="py-2 pr-3 text-center">{esc.pendientes}</td>
-                  <td className="py-2 pr-3 text-center">{esc.aprobados}</td>
-                  <td className="py-2 pr-3">
-                    <span
-                      className={
-                        'px-2 py-0.5 rounded-full text-xs ' +
-                        (esc.activo ? 'bg-green-100 text-green-700' : 'bg-gray-200 text-gray-600')
-                      }
-                    >
-                      {esc.activo ? 'Activa' : 'Desactivada'}
-                    </span>
-                  </td>
-                  <td className="py-2 text-right whitespace-nowrap">
+                    </>
+                  );
+                })()}
+              </div>
+            </div>
+          )}
+
+          <div className="divide-y divide-gray-100 border-t border-gray-100">
+            {escuelas
+              .filter((esc) => (esc.liga_id ?? 1) === ligaFiltro && esc.nombre.toLowerCase().includes(buscar.trim().toLowerCase()))
+              .map((esc) => (
+                <div key={esc.id} className="py-3 flex flex-col md:flex-row md:items-center gap-2 md:gap-4">
+                  <div className="min-w-0 md:w-56">
+                    <p className="font-semibold text-gray-900">{esc.nombre}</p>
+                    <p className="text-xs mt-0.5">
+                      {esc.usuario ? <span className="font-mono text-gray-700">{esc.usuario}</span> : <span className="text-gray-400">Sin usuario</span>}
+                      <span className={'ml-2 px-2 py-0.5 rounded-full ' + (esc.activo ? 'bg-green-100 text-green-700' : 'bg-gray-200 text-gray-600')}>
+                        {esc.activo ? 'Activa' : 'Desactivada'}
+                      </span>
+                    </p>
+                  </div>
+                  <p className="text-xs text-gray-500 md:flex-1">
+                    {esc.total} inscriptos · {esc.pendientes} pendientes · {esc.aprobados} aprobados
+                  </p>
+                  <div className="flex flex-wrap items-center gap-1.5">
                     <button
                       title="Ver y editar los jugadores de esta escuela"
                       disabled={!esc.activo}
@@ -343,34 +309,32 @@ const EscuelasPage: React.FC = () => {
                           manejarError(e);
                         }
                       }}
-                      className="inline-flex items-center gap-1 px-2 py-1 mr-1 rounded-md border border-primary-200 text-primary-700 text-xs hover:bg-primary-50 disabled:opacity-40"
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-md border border-primary-200 text-primary-700 text-xs font-medium hover:bg-primary-50 disabled:opacity-40"
                     >
                       <Users size={14} /> Jugadores
                     </button>
-                    <button
-                      title="Editar nombre"
-                      onClick={() => setEditando({ id: esc.id, nombre: esc.nombre })}
-                      className="p-2 text-gray-600 hover:text-primary-700"
-                    >
-                      <Pencil size={16} />
-                    </button>
                     {esc.usuario ? (
                       <button
-                        title="Cambiar contraseña"
                         onClick={() => setCambiandoPass({ id: esc.id, password: '' })}
-                        className="p-2 text-gray-600 hover:text-primary-700"
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-md border border-gray-300 text-gray-700 text-xs font-medium hover:bg-gray-50"
                       >
-                        <KeyRound size={16} />
+                        <KeyRound size={14} /> Contraseña
                       </button>
                     ) : (
                       <button
-                        title="Asignar usuario y contraseña"
                         onClick={() => setAsignando({ id: esc.id, usuario: '', password: '' })}
-                        className="inline-flex items-center gap-1 px-2 py-1 mr-1 rounded-md bg-primary-600 text-white text-xs"
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-md bg-primary-600 text-white text-xs font-medium"
                       >
                         <UserPlus size={14} /> Asignar usuario
                       </button>
                     )}
+                    <button
+                      title="Editar nombre"
+                      onClick={() => setEditando({ id: esc.id, nombre: esc.nombre })}
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-md border border-gray-300 text-gray-700 text-xs font-medium hover:bg-gray-50"
+                    >
+                      <Pencil size={14} /> Nombre
+                    </button>
                     <button
                       title={esc.activo ? 'Desactivar' : 'Activar'}
                       onClick={() =>
@@ -379,16 +343,15 @@ const EscuelasPage: React.FC = () => {
                           esc.activo ? `${esc.nombre} desactivada.` : `${esc.nombre} activada.`
                         )
                       }
-                      className={'p-2 ' + (esc.activo ? 'text-red-600' : 'text-green-700')}
+                      className={'p-1.5 rounded-md ' + (esc.activo ? 'text-red-600 hover:bg-red-50' : 'text-green-700 hover:bg-green-50')}
                     >
                       <Power size={16} />
                     </button>
-                  </td>
-                </tr>
+                  </div>
+                </div>
               ))}
-            </tbody>
-          </table>
-        </div>
+          </div>
+        </>
       )}
     </div>
   );
